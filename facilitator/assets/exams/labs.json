@@ -33,9 +33,9 @@
       {
         "id": "cka-003",
         "assetPath": "assets/exams/cka/003",
-        "name": "CKA Practice Lab - Troubleshooting & Cluster Ops",
+        "name": "CKA Practice – Troubleshooting, RBAC & Networking (k3d)",
         "category": "CKA",
-        "description": "Master Kubernetes troubleshooting skills covering pod failures, service connectivity, node issues, DNS problems, etcd backup, and cluster operations.",
+        "description": "CKA practice on a single k3d cluster: troubleshoot crashing, image-pull, OOM and quota-blocked workloads, Service selectors, CoreDNS, ConfigMap/Secret references and stuck rollouts; build kubeconfigs, ClusterRoles and ServiceAccount RBAC, Pod Security Admission, Ingress path routing, NetworkPolicy, LoadBalancer Services and Pod DNS config; plus DaemonSets, PodDisruptionBudgets, Retain PVs and PVC expansion.",
         "warmUpTimeInSeconds": 360,
         "difficulty": "Hard",
         "examDurationInMinutes": 120
@@ -43,9 +43,9 @@
       {
         "id": "cka-004",
         "assetPath": "assets/exams/cka/004",
-        "name": "CKA Practice Lab - Security & Networking",
+        "name": "CKA Practice – Security, Networking & Workloads (k3d)",
         "category": "CKA",
-        "description": "Deep dive into Kubernetes security and networking: ClusterRole RBAC, TLS certificate management, Ingress with TLS, NetworkPolicy isolation, Secrets, and security troubleshooting.",
+        "description": "CKA practice on a single k3d cluster: ClusterRole and aggregated RBAC, ServiceAccount permissions, openssl TLS Secrets and Ingress TLS on Traefik, namespace-isolation and egress NetworkPolicies, ExternalName and headless StatefulSet Services, Ingress backend fixes, Secrets as env and volumes, init and sidecar containers, OOM and taint troubleshooting, and a hostPath volume shared by co-scheduled pods.",
         "warmUpTimeInSeconds": 360,
         "difficulty": "Hard",
         "examDurationInMinutes": 120
