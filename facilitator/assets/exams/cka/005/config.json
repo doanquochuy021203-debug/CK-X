@@ -1,0 +1,16 @@
+{
+  "lab": "cka-005",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server", "ingress-nginx", "gateway-api", "metallb"] },
+    { "name": "cka-c2", "workers": 1, "cni": "calico", "addons": ["metrics-server"] },
+    { "name": "cka-c3", "workers": 0, "cni": "none" }
+  ],
+  "answers": "assets/exams/cka/005/answers.md",
+  "questions": "assessment.json",
+  "totalMarks": 100,
+  "lowScore": 50,
+  "mediumScore": 66,
+  "highScore": 85
+}

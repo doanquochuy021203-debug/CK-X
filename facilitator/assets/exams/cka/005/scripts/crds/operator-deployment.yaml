@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: widget-operator
+  namespace: widget-system
+  labels:
+    app.kubernetes.io/part-of: widget-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: widget-operator}
+  template:
+    metadata:
+      labels: {app: widget-operator}
+    spec:
+      containers:
+        - name: placeholder
+          image: nginx:1.27
+          ports: [{containerPort: 80}]
