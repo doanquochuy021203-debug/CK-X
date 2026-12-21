@@ -13,12 +13,17 @@ Each lab in CK-X Simulator consists of:
 5. **Answers File** with solution documentation
 
 # Considerations Before Creating a Lab
-1. The cluster will consist of one control-plane node and multiple worker nodes.
-2. SSH access to the nodes is not provided, which may restrict the development of labs that require access to Kubernetes internals or node internals.
-3. All setup scripts will be executed simultaneously, so ensure that the questions are independent of each other.
-4. Limit the setup to a maximum of two worker nodes to reduce system resource consumption during the exam.
-5. When creating files in the cluster, use the /tmp/exam directory. This directory will be created during setup and removed during cleanup.
 
+Every lab runs on one of two cluster engines, chosen in `config.json`:
+
+- **k3d** (default, no `engine` field): one k3s cluster named `cluster` with one server node and `workerNodes` agent nodes. SSH access to the nodes is not provided, and k3s has no kubelet systemd unit, no static pod manifests and no etcd (it uses SQLite), so tasks that need node or control-plane internals cannot be built on k3d.
+- **KIND** (`"engine": "kind"`): one or more kubeadm clusters with real nodes that the candidate can SSH into. Use it for node, control-plane, etcd and CNI tasks. See [KIND multi-cluster labs](#kind-multi-cluster-labs).
+
+For both engines:
+
+1. Setup scripts run one after another, in shell glob order of `scripts/setup/q*_setup.sh` (`q1`, `q10`, `q11`, ..., `q2`, ...). Keep questions independent of each other and of that order.
+2. On k3d, limit the setup to a maximum of two worker nodes to reduce resource use during the exam.
+3. When creating files in the cluster, use the /tmp/exam directory. This directory will be created during setup and removed during cleanup.
 
 ## Step 1: Create Lab Directory Structure
 
@@ -70,7 +75,8 @@ Parameters:
 - `lab`: Unique identifier for the lab (should match directory structure)
 - `workerNodes`: Number of worker nodes required for this lab
 - `answers`: Path to answers markdown file
-- `questions`: sessment JSON filename
+- `questions`: Assessment JSON filename
+- `engine` *(optional)*: `k3d` (default) or `kind`. KIND labs also need `clusters`; see [KIND multi-cluster labs](#kind-multi-cluster-labs)
 - `totalMarks`: Maximum possible score
 - `lowScore`, `mediumScore`, `highScore`: Score thresholds for result categorization
 
@@ -120,6 +126,7 @@ Each question should include:
 - `id`: Unique question identifier
 - `namespace`: Kubernetes namespace for the question
 - `machineHostname`: The hostname to display for SSH connection
+- `context` *(optional, KIND labs)*: kube context of the cluster the question targets; see [KIND multi-cluster labs](#kind-multi-cluster-labs)
 - `question`: The actual task description with formatting:
   - Use `\n` for line breaks to improve readability
   - Put code references, commands, or file paths in backtick (e.g., `nginx:1.19`) which will be highlighted in the UI
@@ -251,13 +258,138 @@ Parameters:
 
 ## Testing Your Lab
 
-Before submitting your lab:
+Static checks (`bash -n`, ShellCheck, valid JSON) are not enough: run the lab live through the facilitator API (`POST /facilitator/api/v1/exams`, then `/evaluate` and `/terminate`) or the UI.
 
-1. Build and deploy the simulator with your new lab
-2. Go through each question as a student would
-3. Verify that all verification scripts work correctly
-4. Ensure the answers solve the questions as expected
-5. Check that scoring and evaluation work properly
+1. Build and deploy the simulator with your new lab (`docker compose up --build`)
+2. For every question, follow the [verification checklist](#verification-checklist) (it applies to k3d labs too)
+3. Grade the untouched exam: it must score 0
+4. Solve every question as described in `answers.md` and grade again: it must score full marks
+5. Terminate the exam and check that the clusters are gone (`docker exec kind-cluster kind get clusters`, `docker exec kind-cluster k3d cluster list`)
+
+## KIND multi-cluster labs
+
+Set `"engine": "kind"` to run a lab on one or more kubeadm clusters created with KIND inside the `k8s-api-server` container. Every node uses the pinned image `kindest/node:v1.37.0`. Labs without `engine` keep running on k3d.
+
+### `config.json`
+
+```json
+{
+  "lab": "cka-005",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server", "ingress-nginx", "gateway-api", "metallb"] },
+    { "name": "cka-c2", "workers": 1, "cni": "calico", "addons": ["metrics-server"] },
+    { "name": "cka-c3", "workers": 0, "cni": "none" }
+  ],
+  "answers": "assets/exams/cka/005/answers.md",
+  "questions": "assessment.json",
+  "totalMarks": 100,
+  "lowScore": 50,
+  "mediumScore": 66,
+  "highScore": 85
+}
+```
+
+`clusters[]` fields (checked by the facilitator when the exam is created and again by `env-setup-kind`):
+
+- `name` (required): unique, lowercase letters, digits and `-`. It becomes the kind cluster name, the kube context, the kubeconfig file name and the node name prefix.
+- `workers` (required): integer >= 0. `0` gives a single control-plane node.
+- `cni` (required): `calico` installs Calico v3.33.1 with the cluster's pod subnet and waits up to 300 s for all nodes to be Ready. `none` installs no CNI, so the nodes stay `NotReady` (for "install a CNI" tasks).
+- `addons` (optional): any of `metrics-server`, `metallb`, `ingress-nginx`, `gateway-api`. They are installed in that order whatever the array order is. Unknown names are logged as a warning and skipped. All clusters share the Docker network `kind`, so `metallb` may be requested on one cluster only; setup fails otherwise.
+- `podSubnet` (optional): defaults to `10.(244+index).0.0/16`.
+
+`workerNodes` is still read by the facilitator, but the KIND topology comes only from `clusters`. Cluster `i` (0-based) serves its API at `https://k8s-api-server:<6443+i>`.
+
+Resource profiles (peak memory of the `kind-cluster` container, measured during warm-up; its compose limit is 10 GB):
+
+| Profile | Layout | Nodes | Peak memory |
+| --- | --- | --- | --- |
+| Full (default, `cka-005`) | as in the example above | 6 | 5.72 GiB (empty image cache), 5.62 GiB (warm cache) |
+| `kind-smoke` | `cka-c1` 2 workers with all four addons, `cka-c2` 1 worker with metrics-server | 5 | 5.15 GiB |
+| Lite | Full without `cka-c3`, `cka-c1` with 1 worker | 4 | not measured |
+
+Plan the Docker memory as described in [Development Setup](development-setup.md#memory-requirements-for-kind-labs).
+
+### `assessment.json`: `context`
+
+Add `"context": "<cluster>"` to every question of a KIND lab and set `machineHostname` to the same cluster name:
+
+```json
+{ "id": "2", "namespace": "default", "machineHostname": "cka-c2", "context": "cka-c2", "question": "..." }
+```
+
+The question panel then shows two lines: `ssh cka-c2` ("Solve this question on instance") and `kubectl config use-context cka-c2` ("Kubernetes context"). Without `context`, only the `ssh` line is shown.
+
+### Names and built-in resources
+
+| Item | Value |
+| --- | --- |
+| Kube context | `<cluster>` in the merged `/home/candidate/.kube/kubeconfig` (current context = first cluster); one file per cluster at `/home/candidate/.kube/<cluster>.kubeconfig` |
+| Node names | `<cluster>-control-plane`, `<cluster>-worker`, `<cluster>-worker2`, ... |
+| Pod subnet | `cka-c1` `10.244.0.0/16`, `cka-c2` `10.245.0.0/16`, `cka-c3` `10.246.0.0/16` (by index) |
+| IngressClass | `nginx` (ingress-nginx controller-v1.14.2, not the default class; controller on the control-plane node, Service type `NodePort`) |
+| GatewayClass | `envoy` (Envoy Gateway v1.10.1, Gateway API v1.6.1 standard CRDs); Gateway Services get an IP from MetalLB when `metallb` is on the same cluster |
+| MetalLB | pool and advertisement `ckx-pool`, the last 31 addresses of the `kind` network |
+| StorageClass | `standard` (kind default, `rancher.io/local-path`) |
+| etcd tools | `etcdctl` and `etcdutl` v3.7.3 in `/usr/local/bin` of every `<cluster>-control-plane` |
+
+`standard` does not resize volumes. With `allowVolumeExpansion: true` the API accepts a larger `spec.resources.requests.storage`, but `status.capacity` and the PV keep the old size. Grade PVC resize tasks at API level only (PVC `Bound`, `allowVolumeExpansion: true`, requested size).
+
+### Access to clusters and nodes
+
+On the jumphost:
+
+- `ssh cka-c1` (also `cka-c2`, `cka-c3`) opens a shell with `KUBECONFIG` set to that cluster; the prompt shows `candidate@cka-c1`.
+- `ssh <cluster>-control-plane` / `ssh <cluster>-worker[N]` opens `bash -l` inside the node container, with `systemctl`, `journalctl`, `crictl` and `/etc/kubernetes/manifests`.
+
+These aliases are hardcoded in `jumphost/Dockerfile`: cluster aliases exist only for `cka-c1`, `cka-c2`, `cka-c3`, and node aliases match `cka-*-control-plane` and `cka-*-worker*`. Use these cluster names, or extend the SSH config, if candidates must SSH. Both alias types use `RemoteCommand`, so they are interactive only: `ssh cka-c1 kubectl get nodes` is refused. Scripts must not use them.
+
+### `ckx-node`
+
+Setup and validation scripts reach a node with `ckx-node <node> ...` (installed on the jumphost). It runs `bash -l` inside the node through `ssh k8s-api-server docker exec -i <node>`, keeps the exit code and rejects invalid node names.
+
+```bash
+# 1 argument: the string is interpreted by the node's shell (; | && $VAR work)
+ckx-node cka-c2-worker 'systemctl is-active kubelet && echo ok'
+# 2+ arguments: each argument is kept exactly, like docker exec argv
+ckx-node cka-c2-worker systemctl is-enabled kubelet
+# no command: stdin is the script
+ckx-node cka-c2-control-plane <<'EOF'
+mkdir -p /etc/kubernetes/.ckx-orig
+[ -f /etc/kubernetes/.ckx-orig/kube-scheduler.yaml ] || cp /etc/kubernetes/manifests/kube-scheduler.yaml /etc/kubernetes/.ckx-orig/
+EOF
+```
+
+### Script conventions
+
+- **Always pass `--context <cluster>`** to `kubectl` (and `helm --kube-context`). The candidate may have changed the current context.
+- **Idempotent setup**: running a setup script twice must leave the question in the same unsolved state. Reset state the candidate may have changed instead of assuming a fresh cluster.
+- **Fail fast**: check cheap preconditions (object exists, file fixed, flag changed) before any long wait, and exit non-zero as soon as one fails. Wait only with bounded loops or `kubectl wait --timeout`; do not combine `set -e` with short waits. On `cka-005` this cut grading of an untouched exam from about 12.5 minutes to 62 s.
+- **Grade behaviour, not strings**: use condition `Ready` (`kubectl wait --for=condition=Ready`, or the `Ready` condition via jsonpath), real HTTP requests, `kubectl auth can-i`, actual scheduling, `etcdutl snapshot status`. Do not use `status.phase == Running` as "running": a pod can be `Running` and not ready. `Succeeded`/`Failed` of one-shot pods and PVC `Bound` are fine.
+- **Pin images** (`nginx:1.27`, `busybox:1.36`, never `latest`) and add every image used by setup, validation or answers to `kind-cluster/addons/images.txt`, so the registry mirror prefetches it.
+- **Curl from a pod**: the jumphost cannot reach addresses on the Docker network `kind` (node IPs, hostPorts, MetalLB IPs). Send HTTP requests from a pod in the cluster (for example `kubectl --context cka-c1 run tmp --rm -i --restart=Never --image=busybox:1.36 -- wget -qO- -T 5 http://...`) or with `ckx-node`.
+- Keep questions independent. Put tasks that break a cluster (kubelet, static pods, etcd, CNI) on a dedicated cluster such as `cka-c2` or `cka-c3`.
+
+### Verification checklist
+
+For every question, live on the real engine:
+
+1. Every validation step FAILs on the freshly prepared exam.
+2. Run the question's setup script a second time: every step still FAILs.
+3. Solve it exactly as `answers.md` says: every step PASSes.
+
+Then for the whole exam: the untouched exam grades 0/100 and the fully solved exam grades 100/100 through the facilitator API.
+
+Traps found during the live runs of `cka-003`, `cka-004` and `cka-005`:
+
+- **Default state passes by accident.** Checks that only test for absence or a default value pass before solving: on `cka-005` the Q7 markers, Q8 RBAC denials and the Q12 NetworkPolicy allow check all passed on the untouched cluster, and the untouched `cka-004` scored 9/100 because Q4's setup created the secret Q3 asks the candidate to create. Pair every negative check with a positive one that needs the fix.
+- **Transient Ready.** A broken `kube-controller-manager` (cka-005 Q3) is Ready until it tries to become leader, then restarts. Require readiness to hold for a period (Q3 checks that the container ID and restart count stay the same for 45 s).
+- **Unsupported jsonpath.** kubectl jsonpath has no functions: `{.items | length}` never returns a count, so the check can never pass. Print one line per item with `{range .items[*]}...{"\n"}{end}` and count lines.
+- **`kubectl get pod <name> -l <selector>`** cannot be combined: a name plus a selector makes the command fail, so the check never passes. Read the label with jsonpath (`-o jsonpath='{.metadata.labels.tier}'`).
+- `kubectl auth can-i` exits 1 when it prints `no`, so `$(kubectl auth can-i ... || echo no)` yields `no no`.
+- A brand-new pod can probe a NetworkPolicy before the CNI applies it; retry with a bounded wait.
+- `nslookup` output differs between busybox versions (`Address 1: <ip>` vs `Address: <ip>`); accept both.
 
 ## Contribution Process
 

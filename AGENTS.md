@@ -26,16 +26,16 @@ cd app && npm run dev
 
 ### Tests (facilitator only)
 
-The `facilitator/package.json` has no test runner configured (`"test": "echo ... && exit 1"`). Tests use Jest but it is **not listed as a dependency** — install it before running:
+Jest 29.7.0 is in `facilitator/devDependencies` and `npm test` runs it:
 
 ```bash
-cd facilitator && npm install --save-dev jest
-npx jest                                        # all tests
+cd facilitator && npm install
+npm test                                        # all tests (same as npx jest)
 npx jest tests/jumphostService.test.js          # single test file
 npx jest -t "should update exam status"         # single test by name
 ```
 
-Test files live in `facilitator/tests/` (flat, not mirroring `src/`). Mocks use `jest.mock()` at the top level.
+Test files live in `facilitator/tests/` (flat, not mirroring `src/`). Mocks use `jest.mock()` at the top level. Jest prints a "worker process has failed to exit gracefully" warning after the run; the suites still pass.
 
 ## Asset Structure (critical for exam creation)
 
@@ -46,6 +46,38 @@ Exam assets live at `facilitator/assets/exams/<category>/<id>/`:
 - `assets.tar.gz` — downloaded by clients via `/api/v1/exams/:examId/assets`
 
 `createExam` reads `config.json` synchronously via `fs.readFileSync(path.join(process.cwd(), examData.assetPath, 'config.json'))` — `assetPath` in the POST body must be relative to the working directory of the facilitator process (i.e., `facilitator/`).
+
+## Cluster Engines (k3d and KIND)
+
+Each lab picks its engine in `config.json`; labs without `engine` use k3d, so older labs are unchanged.
+
+- **k3d** (default): one k3s cluster `cluster` with `workerNodes` agents, created by `kind-cluster/scripts/env-setup`. No SSH into nodes, no kubelet/systemd, no etcd (k3s uses SQLite).
+- **KIND** (`"engine": "kind"` plus a `clusters` array): kubeadm clusters created in parallel by `kind-cluster/scripts/env-setup-kind` inside `k8s-api-server` (container `kind-cluster`). Pinned to `kindest/node:v1.37.0`, Calico v3.33.1, and the addons vendored in `kind-cluster/addons/` (see its README). Flow: facilitator `validateExamConfig` -> `prepare-exam-env <n> <examId> kind <clustersB64>` on the jumphost -> `env-setup-kind <clustersB64>`.
+- KIND kubeconfigs are written to the shared `kube-config` volume: `/home/candidate/.kube/<cluster>.kubeconfig` per cluster and the merged `/home/candidate/.kube/kubeconfig` (context name = cluster name, current context = first cluster).
+- `env-cleanup` deletes k3d and every kind cluster; it keeps the pinned `kindest/node` image, the registry mirrors and their cache.
+- Schema, naming rules and script conventions for KIND labs: `docs/how-to-add-new-labs.md` ("KIND multi-cluster labs").
+
+### `ckx-node` (jumphost helper, KIND only)
+
+`ckx-node <node> ...` runs a command inside a KIND node container (`ssh k8s-api-server docker exec -i <node> bash -l`), keeps the exit code and rejects invalid node names. Three modes:
+
+- one argument: the string is passed to the node's shell as is (`;`, `|`, `&&`, `$VAR` work): `ckx-node cka-c2-worker 'systemctl is-active kubelet && echo ok'`
+- two or more arguments: each argument is kept exactly (`printf %q`), like `docker exec` argv: `ckx-node cka-c2-worker systemctl is-enabled kubelet`
+- no command: stdin is the script: `ckx-node cka-c2-control-plane < script.sh` or a heredoc
+
+Use `ckx-node` in setup and validation scripts. `ssh <cluster>` and `ssh <node>` aliases in the jumphost `~/.ssh/config` set `RemoteCommand`, so they are interactive only (`ssh cka-c1 <cmd>` is refused).
+
+## Verifying a Lab
+
+A lab is done only after a live run through the facilitator API (`POST /api/v1/exams`, `/evaluate`, `/terminate`), not just static checks:
+
+1. Per question: every verification step FAILs before solving, still FAILs after re-running its setup script (idempotency), and PASSes after following `answers.md`.
+2. Whole exam: untouched exam grades 0/100, fully solved exam grades 100/100.
+3. Terminate and confirm no k3d/kind cluster is left (`docker exec kind-cluster kind get clusters`).
+
+Before starting a KIND lab on Windows, check free commit memory (`Get-CimInstance Win32_OperatingSystem`, `FreeVirtualMemory`) and keep at least 12 GB free; see `docs/development-setup.md` for memory and warm-up figures. If Docker's VM dies, stop and report instead of retrying.
+
+The harness used for these runs lives in `.spike/integration/` (`harness/api.sh`, `qflow.sh`, per-exam `solve-q*.sh`). It is internal: do not commit `.spike/`, `.agents/` or `.bob/`.
 
 ## Code Style & Patterns
 

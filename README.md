@@ -13,6 +13,8 @@ A powerful Kubernetes certification practice environment that provides a realist
 - **Smart evaluation system** with real-time solution verification
 - **Docker-based deployment** for easy setup and consistent environment
 - **Timed exam mode** with real exam-like conditions and countdown timer 
+- **Multi-cluster CKA mock exam** (`cka-005`) on KIND (kubeadm) clusters: SSH into nodes to troubleshoot kubelet, static pods, etcd and CNI like the real exam
+- Labs pick their engine: k3d (default, light) or KIND multi-cluster. KIND labs need at least 16 GB of memory for Docker (24 GB recommended); see the [Development Setup](docs/development-setup.md#memory-requirements-for-kind-labs)
 
 
 ## 
@@ -62,6 +64,7 @@ CK-X is an independent tool, not affiliated with CNCF, Linux Foundation, or PSI.
 
 - [DIND](https://www.docker.com/)
 - [K3D](https://k3d.io/stable/)
+- [KIND](https://kind.sigs.k8s.io/)
 - [Node](https://nodejs.org/en)
 - [Nginx](https://nginx.org/)
 - [ConSol-Vnc](https://github.com/ConSol/docker-headless-vnc-container/)
