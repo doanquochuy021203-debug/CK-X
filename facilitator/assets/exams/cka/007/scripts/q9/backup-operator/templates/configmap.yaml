@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-backup-operator-config
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+data:
+  LOG_LEVEL: {{ .Values.logLevel | quote }}
+  STORAGE_BUCKET: {{ .Values.storage.bucket | quote }}
+  STORAGE_REGION: {{ .Values.storage.region | quote }}

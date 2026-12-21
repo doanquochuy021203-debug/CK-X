@@ -1,0 +1,16 @@
+{
+  "lab": "cka-007",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server", "ingress-nginx", "gateway-api", "metallb"] },
+    { "name": "cka-c2", "workers": 1, "cni": "calico", "version": "v1.36.4", "upgradeTarget": "v1.37.0" },
+    { "name": "cka-c3", "workers": 1, "cni": "calico", "controlPlanes": 3 }
+  ],
+  "answers": "assets/exams/cka/007/answers.md",
+  "questions": "assessment.json",
+  "totalMarks": 100,
+  "lowScore": 50,
+  "mediumScore": 66,
+  "highScore": 85
+}

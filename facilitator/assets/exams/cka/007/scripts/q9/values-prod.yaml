@@ -1,0 +1,6 @@
+# Production values for chart backup-operator 1.2.0.
+replicaCount: 1
+logLevel: warn
+storage:
+  bucket: s3://ckx-prod-backups
+  region: eu-central-1

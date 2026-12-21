@@ -1,0 +1,12 @@
+# Number of operator replicas.
+replicaCount: 1
+image:
+  repository: nginx
+  tag: "1.27"
+  pullPolicy: IfNotPresent
+# Log level of the operator: debug, info, warn or error.
+logLevel: info
+# Object storage that receives the backups.
+storage:
+  bucket: ""
+  region: us-east-1
