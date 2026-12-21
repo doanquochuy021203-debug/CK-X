@@ -31,6 +31,26 @@
         "examDurationInMinutes": 120
       },
       {
+        "id": "cka-003",
+        "assetPath": "assets/exams/cka/003",
+        "name": "CKA Practice Lab - Troubleshooting & Cluster Ops",
+        "category": "CKA",
+        "description": "Master Kubernetes troubleshooting skills covering pod failures, service connectivity, node issues, DNS problems, etcd backup, and cluster operations.",
+        "warmUpTimeInSeconds": 360,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
+        "id": "cka-004",
+        "assetPath": "assets/exams/cka/004",
+        "name": "CKA Practice Lab - Security & Networking",
+        "category": "CKA",
+        "description": "Deep dive into Kubernetes security and networking: ClusterRole RBAC, TLS certificate management, Ingress with TLS, NetworkPolicy isolation, Secrets, and security troubleshooting.",
+        "warmUpTimeInSeconds": 360,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "cka-002",
         "assetPath": "assets/exams/cka/002",
         "name": "CKA Practice Lab - Advanced Administration",
@@ -69,6 +89,16 @@
         "warmUpTimeInSeconds": 260,
         "difficulty": "Medium",
         "examDurationInMinutes": 90
+      },
+      {
+        "id": "kind-smoke",
+        "assetPath": "assets/exams/other/kind-smoke",
+        "name": "KIND Multicluster Smoke Lab",
+        "category": "Other",
+        "description": "Practice deployments, node troubleshooting, and kubectl contexts across two KIND clusters.",
+        "warmUpTimeInSeconds": 420,
+        "difficulty": "Medium",
+        "examDurationInMinutes": 60
       }
     ]
   } 

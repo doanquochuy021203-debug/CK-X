@@ -1,0 +1,577 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "default",
+      "machineHostname": "ckad9999",
+      "question": "Create the following RBAC resources for a cluster-wide viewer role:\n\n1. A `ClusterRole` named `resource-viewer` with permissions to `get`, `list`, and `watch` the following resources:\n   - `nodes`\n   - `namespaces`\n   - `pods`\n\n2. A `ClusterRoleBinding` named `resource-viewer-binding` that binds the `resource-viewer` ClusterRole to a user named `cluster-viewer`\n\nVerify with: `kubectl auth can-i list nodes --as=cluster-viewer`",
+      "concepts": [
+        "cluster-architecture",
+        "rbac",
+        "clusterrole"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ClusterRole resource-viewer exists with correct verbs on nodes/namespaces/pods",
+          "verificationScriptFile": "q1_s1_validate_clusterrole.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "ClusterRoleBinding resource-viewer-binding binds to user cluster-viewer",
+          "verificationScriptFile": "q1_s2_validate_clusterrolebinding.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "default",
+      "machineHostname": "ckad9999",
+      "question": "Create an aggregated ClusterRole named `combined-reader` that aggregates permissions from two existing ClusterRoles:\n\n1. The two base ClusterRoles `base-pod-reader` and `base-secret-reader` have already been created with the label `rbac.example.com/aggregate-to-combined: \"true\"`.\n\n2. Create a `ClusterRole` named `combined-reader` that uses `aggregationRule` to automatically aggregate all ClusterRoles with the label `rbac.example.com/aggregate-to-combined: \"true\"`.\n\nVerify that the `combined-reader` ClusterRole has permissions from both base roles after creation.",
+      "concepts": [
+        "cluster-architecture",
+        "rbac",
+        "clusterrole-aggregation"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ClusterRole combined-reader has correct aggregationRule label selector",
+          "verificationScriptFile": "q2_s1_validate_aggregation_labels.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "ClusterRole combined-reader has merged permissions from both base roles",
+          "verificationScriptFile": "q2_s2_validate_merged_permissions.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "tls-ns",
+      "machineHostname": "ckad9999",
+      "question": "Generate a self-signed TLS certificate using `openssl` and create a Kubernetes TLS Secret in namespace `tls-ns`:\n\n1. Generate a self-signed certificate and private key:\n   ```\n   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \\\n     -keyout /tmp/exam/tls.key \\\n     -out /tmp/exam/tls.crt \\\n     -subj \"/CN=exam.local/O=exam\"\n   ```\n\n2. Create a TLS Secret named `exam-tls` in namespace `tls-ns`:\n   ```\n   kubectl create secret tls exam-tls \\\n     --cert=/tmp/exam/tls.crt \\\n     --key=/tmp/exam/tls.key \\\n     -n tls-ns\n   ```\n\nNote: The namespace `tls-ns` and directory `/tmp/exam` have been pre-created.",
+      "concepts": [
+        "cluster-architecture",
+        "tls",
+        "secrets",
+        "openssl"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Secret exam-tls exists in namespace tls-ns with type kubernetes.io/tls",
+          "verificationScriptFile": "q3_s1_validate_tls_secret.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Secret has both tls.crt and tls.key data fields",
+          "verificationScriptFile": "q3_s2_validate_cert_key.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "tls-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `tls-ns`, create a Pod named `tls-pod` that mounts the TLS Secret `exam-tls` as a volume:\n\n- Image: `nginx:1.25`\n- Mount the secret `exam-tls` as a volume named `tls-certs` at mount path `/etc/tls`\n- The pod must be in `Running` state\n\nNote: The TLS Secret `exam-tls` should already exist in namespace `tls-ns` (created in Q3 or pre-created).",
+      "concepts": [
+        "cluster-architecture",
+        "secrets",
+        "volumes",
+        "pods"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod tls-pod is Running in namespace tls-ns",
+          "verificationScriptFile": "q4_s1_validate_pod_running.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod mounts secret exam-tls as volume at /etc/tls",
+          "verificationScriptFile": "q4_s2_validate_volume_mount.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "sa-rbac-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `sa-rbac-ns`, create the following RBAC resources for a ServiceAccount:\n\n1. A `ServiceAccount` named `app-reader-sa`\n2. A `Role` named `configmap-reader` with permissions to `get`, `list`, and `watch` `configmaps` in namespace `sa-rbac-ns`\n3. A `RoleBinding` named `app-reader-binding` that binds the `configmap-reader` Role to the ServiceAccount `app-reader-sa`\n4. Create a Pod named `sa-test-pod` using the ServiceAccount `app-reader-sa`:\n   - Image: `nginx:1.25`\n   - serviceAccountName: `app-reader-sa`",
+      "concepts": [
+        "cluster-architecture",
+        "rbac",
+        "service-accounts",
+        "pods"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ServiceAccount app-reader-sa exists in namespace sa-rbac-ns",
+          "verificationScriptFile": "q5_s1_validate_sa.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Role configmap-reader and RoleBinding app-reader-binding exist correctly",
+          "verificationScriptFile": "q5_s2_validate_role_binding.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Pod sa-test-pod is running with serviceAccountName app-reader-sa",
+          "verificationScriptFile": "q5_s3_validate_pod_sa.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "ingress-tls-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `ingress-tls-ns`, create an Ingress resource named `secure-ingress` with TLS termination:\n\n- Host: `secure.exam.local`\n- TLS: use the pre-existing secret `ingress-tls-secret`\n- Backend: service `secure-app-svc` on port `80`\n- Path: `/` with pathType: `Prefix`\n- Use `ingressClassName: traefik`\n\nNote: The deployment `secure-app`, service `secure-app-svc`, and TLS secret `ingress-tls-secret` have been pre-created.",
+      "concepts": [
+        "services-networking",
+        "ingress",
+        "tls"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Ingress secure-ingress exists in namespace ingress-tls-ns",
+          "verificationScriptFile": "q6_s1_validate_ingress_exists.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Ingress has correct TLS configuration with secret ingress-tls-secret",
+          "verificationScriptFile": "q6_s2_validate_ingress_tls.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "netpol-isolation-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `netpol-isolation-ns`, create a `NetworkPolicy` named `ns-isolation-policy` that:\n\n- Applies to ALL pods in namespace `netpol-isolation-ns`\n- Denies all ingress traffic from pods in other namespaces\n- Allows ingress traffic only from pods within the SAME namespace `netpol-isolation-ns`\n- Does NOT restrict egress traffic\n\nThe namespace and a test deployment `isolated-app` have been pre-created.\n\nHint: Use `namespaceSelector` with `matchLabels` referencing `kubernetes.io/metadata.name: netpol-isolation-ns`.",
+      "concepts": [
+        "services-networking",
+        "networkpolicy",
+        "namespace-isolation"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "NetworkPolicy ns-isolation-policy exists in namespace netpol-isolation-ns",
+          "verificationScriptFile": "q7_s1_validate_netpol_exists.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "NetworkPolicy uses namespaceSelector to allow same-namespace ingress only",
+          "verificationScriptFile": "q7_s2_validate_netpol_ns_selector.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "external-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `external-ns`, create an `ExternalName` Service named `external-db-svc` that maps to an external DNS hostname:\n\n- Service name: `external-db-svc`\n- Type: `ExternalName`\n- externalName: `db.example.com`\n- Port: `5432`\n- Protocol: `TCP`\n\nThis allows pods in the cluster to access the external database service using the Kubernetes DNS name `external-db-svc.external-ns.svc.cluster.local`.",
+      "concepts": [
+        "services-networking",
+        "services",
+        "externalname"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Service external-db-svc exists with type ExternalName",
+          "verificationScriptFile": "q8_s1_validate_externalname_service.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Service externalName field is set to db.example.com",
+          "verificationScriptFile": "q8_s2_validate_externalname_field.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "connectivity-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `connectivity-ns`, two deployments `frontend-app` and `backend-app` have been pre-created. The backend has a service `backend-svc` on port `8080`.\n\nVerify pod-to-pod connectivity by:\n1. Check that the service `backend-svc` has a non-None ClusterIP\n2. Create a test pod named `connectivity-test` using image `busybox:1.35` with command `[\"/bin/sh\", \"-c\", \"wget -qO- http://backend-svc:8080 && sleep 3600\"]` in namespace `connectivity-ns`\n3. Ensure the `connectivity-test` pod is in `Running` state\n\nNote: The backend service may return any HTTP response or even timeout — we are testing connectivity, not content.",
+      "concepts": [
+        "services-networking",
+        "services",
+        "connectivity"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Service backend-svc has a non-None ClusterIP",
+          "verificationScriptFile": "q9_s1_validate_clusterip.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod connectivity-test is Running in namespace connectivity-ns",
+          "verificationScriptFile": "q9_s2_validate_test_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "secret-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `secret-ns`, create the following resources:\n\n1. An `Opaque` Secret named `app-credentials` with the following data:\n   - `username: admin`\n   - `password: S3cur3P@ss`\n   - `api-key: abc123xyz`\n\n2. A Pod named `secret-consumer` using image `nginx:1.25` that:\n   - Injects `username` as environment variable `APP_USER` from the secret\n   - Injects `password` as environment variable `APP_PASS` from the secret\n   - Mounts the entire secret as a volume named `credentials-vol` at `/etc/credentials`",
+      "concepts": [
+        "workloads",
+        "secrets",
+        "env",
+        "volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Secret app-credentials exists in namespace secret-ns with correct keys",
+          "verificationScriptFile": "q10_s1_validate_secret.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod secret-consumer uses env vars from secret",
+          "verificationScriptFile": "q10_s2_validate_env_from_secret.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Pod secret-consumer mounts secret as volume at /etc/credentials",
+          "verificationScriptFile": "q10_s3_validate_volume_mount.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "init-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `init-ns`, create a Pod named `init-pod` with an init container and a main container sharing data via an emptyDir volume:\n\n- Init container:\n  - Name: `init-writer`\n  - Image: `busybox:1.35`\n  - Command: `[\"/bin/sh\", \"-c\", \"echo 'initialized' > /init-data/status.txt\"]`\n  - Volume mount: `/init-data`\n\n- Main container:\n  - Name: `app`\n  - Image: `nginx:1.25`\n  - Volume mount: `/app-data`\n\n- Shared volume:\n  - Name: `shared-data`\n  - Type: `emptyDir`\n  - Mount in init container at `/init-data`\n  - Mount in main container at `/app-data`\n\nThe pod must be in `Running` state.",
+      "concepts": [
+        "workloads",
+        "init-containers",
+        "emptydir",
+        "volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod init-pod has an initContainer named init-writer",
+          "verificationScriptFile": "q11_s1_validate_init_container.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Pod init-pod is Running and shares emptyDir between init and main containers",
+          "verificationScriptFile": "q11_s2_validate_shared_volume.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "sidecar-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `sidecar-ns`, create a Pod named `sidecar-pod` with a main application container and a sidecar log collector container:\n\n- Main container:\n  - Name: `app`\n  - Image: `busybox:1.35`\n  - Command: `[\"/bin/sh\", \"-c\", \"while true; do echo \\\"$(date) app log\\\" >> /var/log/app.log; sleep 5; done\"]`\n  - Volume mount: `/var/log` (volume name: `log-vol`)\n\n- Sidecar container:\n  - Name: `log-collector`\n  - Image: `busybox:1.35`\n  - Command: `[\"/bin/sh\", \"-c\", \"tail -f /var/log/app.log\"]`\n  - Volume mount: `/var/log` (same volume: `log-vol`)\n\n- Shared volume:\n  - Name: `log-vol`\n  - Type: `emptyDir`\n\nThe pod must be in `Running` state.",
+      "concepts": [
+        "workloads",
+        "sidecar",
+        "multi-container",
+        "volumes"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod sidecar-pod has 2 containers (app and log-collector)",
+          "verificationScriptFile": "q12_s1_validate_containers.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Both containers share the same emptyDir volume log-vol",
+          "verificationScriptFile": "q12_s2_validate_shared_log_volume.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "rbac-fix-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `rbac-fix-ns`, a pod named `rbac-test-pod` is failing because the ServiceAccount `limited-sa` it uses does not have permission to list ConfigMaps.\n\nFix the RBAC permissions so that:\n1. Create a `Role` named `configmap-list-role` in namespace `rbac-fix-ns` with permissions to `get`, `list`, and `watch` `configmaps`\n2. Create a `RoleBinding` named `configmap-list-binding` that binds `configmap-list-role` to ServiceAccount `limited-sa` in namespace `rbac-fix-ns`\n\nAfter fixing, verify:\n`kubectl auth can-i list configmaps --as=system:serviceaccount:rbac-fix-ns:limited-sa -n rbac-fix-ns`",
+      "concepts": [
+        "troubleshooting",
+        "rbac",
+        "service-accounts",
+        "roles"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Role configmap-list-role exists in rbac-fix-ns with correct permissions",
+          "verificationScriptFile": "q13_s1_validate_role.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "RoleBinding configmap-list-binding correctly binds role to SA limited-sa",
+          "verificationScriptFile": "q13_s2_validate_rolebinding.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "oom-fix-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `oom-fix-ns`, a pod named `memory-hog` keeps getting `OOMKilled` because its memory limit is set too low.\n\nFix the pod so that:\n- Memory limit is increased to `256Mi`\n- Memory request is set to `128Mi`\n- The pod must be in `Running` state\n\nNote: You will need to delete and recreate the pod. The pod uses image `nginx:1.25`.",
+      "concepts": [
+        "troubleshooting",
+        "pods",
+        "resources",
+        "oom"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod memory-hog is in Running state in namespace oom-fix-ns",
+          "verificationScriptFile": "q14_s1_validate_pod_running.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod has memory limit of 256Mi",
+          "verificationScriptFile": "q14_s2_validate_memory_limit.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "ingress-fix-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `ingress-fix-ns`, an Ingress named `broken-ingress` is returning 404 because the backend service name is incorrect.\n\nFix the Ingress `broken-ingress` so that:\n- The backend service name is corrected to `correct-app-svc`\n- The backend service port is `80`\n- The host remains `app.exam.local`\n- The path `/` with pathType `Prefix` is preserved\n\nNote: The correct service `correct-app-svc` and its deployment have been pre-created.",
+      "concepts": [
+        "troubleshooting",
+        "ingress",
+        "services"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Ingress broken-ingress has correct backend service name correct-app-svc",
+          "verificationScriptFile": "q15_s1_validate_ingress_backend.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Ingress backend port is 80",
+          "verificationScriptFile": "q15_s2_validate_ingress_port.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "namespace": "taint-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace taint-ns, a pod named tainted-pod cannot be scheduled because its target worker has the taint env=production:NoSchedule and the pod lacks a matching toleration. The setup script selected a worker dynamically and labeled it cka004-taint-target=true.\n\nFix the pod tainted-pod so that it can be scheduled on that worker by:\n1. Deleting the existing pod tainted-pod\n2. Recreating it with a nodeSelector for cka004-taint-target=true and the correct toleration:\n   - Key: env\n   - Operator: Equal\n   - Value: production\n   - Effect: NoSchedule\n\nThe pod uses image nginx:1.25 and must be scheduled and in Running state. The setup selects the worker dynamically, so this task works with any workerNodes >= 1.",
+      "concepts": [
+        "troubleshooting",
+        "taints",
+        "tolerations",
+        "scheduling"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod tainted-pod is in Running state in namespace taint-ns",
+          "verificationScriptFile": "q16_s1_validate_pod_running.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Pod has correct toleration for taint env=production:NoSchedule",
+          "verificationScriptFile": "q16_s2_validate_toleration.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "namespace": "dns-local-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `dns-local-ns`, a StatefulSet named `web` (2 replicas) is running, but its headless Service `web-headless` was created incorrectly: it is a regular `ClusterIP` Service with a wrong selector. As a result, the Pod DNS names `web-0.web-headless.dns-local-ns.svc.cluster.local` and `web-1.web-headless.dns-local-ns.svc.cluster.local` do not resolve.\n\nFix the Service so that:\n1. `web-headless` is a headless Service (`clusterIP: None`) on port `80` whose selector matches the StatefulSet Pods (`app: web`). The `clusterIP` field cannot be changed in place, so delete and recreate the Service.\n2. `web-0.web-headless.dns-local-ns.svc.cluster.local` and `web-1.web-headless.dns-local-ns.svc.cluster.local` resolve to the IP addresses of `web-0` and `web-1`.\n\nDo not modify the CoreDNS deployment or any resource in `kube-system`.",
+      "concepts": [
+        "troubleshooting",
+        "services-networking",
+        "dns",
+        "statefulsets"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Service web-headless is headless (clusterIP None), its selector matches the web Pods, and it has endpoints for both Pods",
+          "verificationScriptFile": "q17_s1_validate_coredns_replicas.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "A probe pod resolves web-0.web-headless and web-1.web-headless to the podIPs of web-0 and web-1",
+          "verificationScriptFile": "q17_s2_validate_coredns_pods.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "namespace": "egress-fix-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `egress-fix-ns`, a `NetworkPolicy` named `broken-egress-policy` incorrectly blocks ALL egress traffic from pods with label `app: web-app`, including traffic to the internal Kubernetes DNS service.\n\nFix the NetworkPolicy so that:\n- Pods with label `app: web-app` can egress to port `53` (both TCP and UDP) for DNS resolution\n- Pods can also egress to port `80` and `443` for HTTP/HTTPS traffic\n- All other egress traffic remains denied\n\nDo NOT delete the NetworkPolicy — update it in place.",
+      "concepts": [
+        "troubleshooting",
+        "networkpolicy",
+        "egress"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "NetworkPolicy broken-egress-policy exists and allows egress on port 53",
+          "verificationScriptFile": "q18_s1_validate_egress_dns.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "NetworkPolicy allows egress on ports 80 and 443",
+          "verificationScriptFile": "q18_s2_validate_egress_http.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "namespace": "secret-env-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `secret-env-ns`, create a Secret named `db-config` from a literal values representing a database configuration:\n\n- `DB_HOST: mysql.internal`\n- `DB_PORT: 3306`\n- `DB_NAME: appdb`\n- `DB_USER: appuser`\n- `DB_PASS: dbpassword123`\n\nThen create a Pod named `db-app` using image `nginx:1.25` that injects ALL keys from the Secret `db-config` as environment variables using `envFrom`.",
+      "concepts": [
+        "storage",
+        "secrets",
+        "envfrom",
+        "pods"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Secret db-config exists in namespace secret-env-ns with correct keys",
+          "verificationScriptFile": "q19_s1_validate_secret_keys.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod db-app uses envFrom to inject all keys from secret db-config",
+          "verificationScriptFile": "q19_s2_validate_pod_envfrom.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "namespace": "rwx-ns",
+      "machineHostname": "ckad9999",
+      "question": "In namespace `rwx-ns`, create storage resources that allow two pods to share the same volume:\n\n1. Create a `PersistentVolume` named `shared-pv` with:\n   - Storage: `1Gi`\n   - AccessMode: `ReadWriteOnce`\n   - ReclaimPolicy: `Retain`\n   - StorageClass: `manual`\n   - HostPath: `/tmp/shared-pv-data`\n\n2. Create a `PersistentVolumeClaim` named `shared-pvc` in namespace `rwx-ns`:\n   - Storage request: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - StorageClass: `manual`\n\n3. Create a Pod named `writer-pod` using image `busybox:1.35` with command `[\"/bin/sh\", \"-c\", \"while true; do echo written > /data/output.txt; sleep 10; done\"]` that mounts `shared-pvc` at `/data`\n\n4. Create a Pod named `reader-pod` using image `busybox:1.35` with command `[\"/bin/sh\", \"-c\", \"while true; do cat /data/output.txt; sleep 10; done\"]` that mounts `shared-pvc` at `/data`\n\nNote: In this environment `local-path` StorageClass does not support ReadWriteMany — use ReadWriteOnce with `manual` StorageClass, and ensure both `writer-pod` and `reader-pod` are scheduled on the same node (e.g. via `podAffinity` or `nodeSelector`) so both pods share the same `hostPath` directory.",
+      "concepts": [
+        "storage",
+        "persistentvolume",
+        "pvc",
+        "pods"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "PersistentVolumeClaim shared-pvc is Bound in namespace rwx-ns",
+          "verificationScriptFile": "q20_s1_validate_pvc_bound.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Pod writer-pod is Running and mounts shared-pvc at /data",
+          "verificationScriptFile": "q20_s2_validate_writer_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Pod reader-pod is Running and mounts shared-pvc at /data",
+          "verificationScriptFile": "q20_s3_validate_reader_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    }
+  ]
+}

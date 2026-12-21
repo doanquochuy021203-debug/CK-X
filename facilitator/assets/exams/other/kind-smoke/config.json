@@ -1,0 +1,15 @@
+{
+  "lab": "kind-smoke",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server"] },
+    { "name": "cka-c2", "workers": 1, "cni": "calico", "addons": ["metrics-server"] }
+  ],
+  "answers": "assets/exams/other/kind-smoke/answers.md",
+  "questions": "assessment.json",
+  "totalMarks": 100,
+  "lowScore": 50,
+  "mediumScore": 70,
+  "highScore": 90
+}
