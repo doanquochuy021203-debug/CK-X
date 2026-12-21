@@ -7,6 +7,7 @@ spec_file=$(mktemp)
 trap 'rm -f "$spec_file"' EXIT
 if ! printf '%s' "$spec_b64" | base64 -d > "$spec_file" || ! jq -e 'type == "array" and length > 0' "$spec_file" >/dev/null; then echo "ERROR: invalid cluster JSON/base64"; exit 2; fi
 count=$(jq 'length' "$spec_file")
+setup_started=$(date +%s)
 declare -A ports pids
 configs=(); indices=()
 for i in $(seq 0 $((count - 1))); do
@@ -26,26 +27,48 @@ done
 failed=0
 for name in "${configs[@]}"; do if wait "${pids[$name]}"; then echo "Created $name"; else failed=1; cat "/tmp/$name.create.log"; fi; done
 (( failed == 0 )) || { echo "ERROR: one or more kind clusters failed to create"; exit 1; }
-for idx in "${!configs[@]}"; do
-  name="${configs[$idx]}"; i="${indices[$idx]}"; cni=$(jq -r ".[$i].cni" "$spec_file"); subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file")
+echo "$(date '+%Y-%m-%d %H:%M:%S') | PHASE kind-create all $(( $(date +%s) - setup_started ))s"
+metallb_clusters=$(jq '[.[] | select((.addons // []) | index("metallb"))] | length' "$spec_file")
+(( metallb_clusters <= 1 )) || { echo "ERROR: metallb requested on $metallb_clusters clusters; all clusters share Docker network kind, so only one may use MetalLB"; exit 2; }
+phase() { echo "$(date '+%Y-%m-%d %H:%M:%S') | PHASE $1 $2 $(( $(date +%s) - $3 ))s"; }
+run_addon() { # <cluster> <log-name> <command...>
+  local name="$1" tag="$2" t=$(date +%s); shift 2
+  "$@" > "/tmp/$name.$tag.log" 2>&1 || { echo "ERROR: $tag failed on $name"; tail -n 60 "/tmp/$name.$tag.log"; return 1; }
+  phase "$tag" "$name" "$t"
+}
+setup_cluster() { # <cluster> <index>
+  local name="$1" i="$2" ctx="kind-$1" cni subnet addons addon node t attempts
+  cni=$(jq -r ".[$i].cni" "$spec_file"); subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file")
+  addons=$(jq -r ".[$i].addons[]?" "$spec_file")
+  t=$(date +%s)
+  for node in $(kind get nodes --name "$name"); do docker cp /opt/ckx/addons/registry-mirror/hosts.toml/. "$node":/etc/containerd/certs.d/ || { echo "ERROR: cannot copy registry mirror hosts.toml into $node"; return 1; }; done
+  phase mirror-hosts "$name" "$t"
   if [[ "$cni" == calico ]]; then
     sed -e 's|# - name: CALICO_IPV4POOL_CIDR|- name: CALICO_IPV4POOL_CIDR|' -e "s|#   value: \"192.168.0.0/16\"|  value: \"$subnet\"|" /opt/ckx/addons/calico-v3.33.1.yaml > "/tmp/$name.calico.yaml"
-    kubectl --context "kind-$name" apply -f "/tmp/$name.calico.yaml" > "/tmp/$name.calico.log" 2>&1 || { cat "/tmp/$name.calico.log"; exit 1; }
+    run_addon "$name" calico kubectl --context "$ctx" apply -f "/tmp/$name.calico.yaml" || return 1
+    echo "Waiting up to 300s for $name nodes to become Ready"
+    run_addon "$name" nodes-ready kubectl --context "$ctx" wait --for=condition=Ready nodes --all --timeout=300s || return 1
   fi
-  while IFS= read -r addon; do
-    [[ -z "$addon" ]] && continue
-    if [[ "$addon" == metrics-server ]]; then kubectl --context "kind-$name" apply -f /opt/ckx/addons/metrics-server-v0.9.1.yaml > "/tmp/$name.metrics.log" 2>&1 || { cat "/tmp/$name.metrics.log"; exit 1; }; else echo "WARNING: unsupported addon '$addon' on $name; skipping"; fi
-  done < <(jq -r ".[$i].addons[]?" "$spec_file")
-done
+  for addon in $addons; do case "$addon" in metrics-server|metallb|ingress-nginx|gateway-api) ;; *) echo "WARNING: unsupported addon '$addon' on $name; skipping" ;; esac; done
+  if grep -Fxq metrics-server <<< "$addons"; then
+    t=$(date +%s)
+    kubectl --context "$ctx" apply -f /opt/ckx/addons/metrics-server-v0.9.1.yaml > "/tmp/$name.metrics.log" 2>&1 || { cat "/tmp/$name.metrics.log"; return 1; }
+    kubectl --context "$ctx" -n kube-system rollout status deployment/metrics-server --timeout=180s || { echo "ERROR: metrics-server rollout failed on $name"; return 1; }
+    attempts=0; until kubectl --context "$ctx" top nodes >/dev/null 2>&1; do attempts=$((attempts + 1)); (( attempts < 30 )) || { echo "ERROR: metrics API unavailable on $name after 60s"; return 1; }; sleep 2; done
+    phase metrics-server "$name" "$t"
+  fi
+  if grep -Fxq metallb <<< "$addons"; then run_addon "$name" metallb bash /opt/ckx/addons/install-metallb.sh "$ctx" || return 1; fi
+  if grep -Fxq ingress-nginx <<< "$addons"; then run_addon "$name" ingress-nginx bash /opt/ckx/addons/install-ingress-nginx.sh "$ctx" || return 1; fi
+  if grep -Fxq gateway-api <<< "$addons"; then run_addon "$name" gateway bash /opt/ckx/addons/install-gateway.sh "$ctx" || return 1; fi
+  node="$name-control-plane"; docker cp /opt/ckx/bin/etcdctl "$node":/usr/local/bin/etcdctl && docker cp /opt/ckx/bin/etcdutl "$node":/usr/local/bin/etcdutl || return 1
+}
+declare -A setup_pids
 for idx in "${!configs[@]}"; do
-  name="${configs[$idx]}"; i="${indices[$idx]}"; cni=$(jq -r ".[$i].cni" "$spec_file")
-  if [[ "$cni" == calico ]]; then echo "Waiting up to 300s for $name nodes to become Ready"; kubectl --context "kind-$name" wait --for=condition=Ready nodes --all --timeout=300s || { echo "ERROR: $name nodes did not become Ready"; exit 1; }; fi
-  if jq -e ".[$i].addons | index(\"metrics-server\")" "$spec_file" >/dev/null; then
-    kubectl --context "kind-$name" -n kube-system rollout status deployment/metrics-server --timeout=180s || { echo "ERROR: metrics-server rollout failed on $name"; exit 1; }
-    attempts=0; until kubectl --context "kind-$name" top nodes >/dev/null 2>&1; do attempts=$((attempts + 1)); (( attempts < 30 )) || { echo "ERROR: metrics API unavailable on $name after 60s"; exit 1; }; sleep 2; done
-  fi
-  node="$name-control-plane"; docker cp /opt/ckx/bin/etcdctl "$node":/usr/local/bin/etcdctl && docker cp /opt/ckx/bin/etcdutl "$node":/usr/local/bin/etcdutl || exit 1
+  name="${configs[$idx]}"
+  setup_cluster "$name" "${indices[$idx]}" & setup_pids[$name]=$!
 done
+for name in "${configs[@]}"; do wait "${setup_pids[$name]}" && echo "Addons ready on $name" || failed=1; done
+(( failed == 0 )) || { echo "ERROR: cluster setup failed"; exit 1; }
 for idx in "${!configs[@]}"; do
   name="${configs[$idx]}"; port="${ports[$name]}"; tmp="/tmp/$name.kubeconfig"
   rm -f "$tmp"
@@ -59,4 +82,4 @@ merged_paths=(); for name in "${configs[@]}"; do merged_paths+=("/home/candidate
 KUBECONFIG=$(IFS=:; echo "${merged_paths[*]}") kubectl config view --flatten > /home/candidate/.kube/kubeconfig || exit 1
 kubectl --kubeconfig /home/candidate/.kube/kubeconfig config use-context "${configs[0]}" >/dev/null
 chmod 0644 /home/candidate/.kube/*.kubeconfig /home/candidate/.kube/kubeconfig
-echo "KIND setup complete: ${configs[*]}"
+echo "KIND setup complete: ${configs[*]} in $(( $(date +%s) - setup_started ))s"

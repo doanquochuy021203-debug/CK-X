@@ -36,6 +36,7 @@ COPY scripts/ /usr/local/bin/
 RUN chmod +x /usr/local/bin/env-setup
 RUN chmod +x /usr/local/bin/env-cleanup
 RUN chmod +x /usr/local/bin/k3d-install.sh
+RUN chmod +x /usr/local/bin/env-setup-kind /opt/ckx/addons/*.sh /opt/ckx/addons/registry-mirror/*.sh
 
 ENV KIND_DEFAULT_VERSION=kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 

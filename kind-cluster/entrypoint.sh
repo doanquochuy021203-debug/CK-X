@@ -40,6 +40,16 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] Docker service is ready and opera
 # Pull the pinned KIND node image without delaying readiness for k3d exams.
 (docker pull "$KIND_DEFAULT_VERSION" > /tmp/kindest-node-pull.log 2>&1 || cat /tmp/kindest-node-pull.log) &
 
+# Registry pull-through mirrors for kind nodes (cache volume lives in /var/lib/docker, which is persisted).
+echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Starting registry mirrors"
+if bash /opt/ckx/addons/registry-mirror/start-registry-mirror.sh; then
+    # Warm the cache with every pinned image in the background; does not delay readiness.
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Prefetching images through mirrors in background (log: /var/log/ckx-prefetch.log)"
+    (bash /opt/ckx/addons/registry-mirror/prefetch-images.sh 2>&1 | tee /var/log/ckx-prefetch.log) &
+else
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | [WARNING] Registry mirrors failed to start; kind nodes will pull directly from upstream registries"
+fi
+
 #add user for ssh access
 adduser -S -D -H -s /sbin/nologin -G sshd sshd
 
