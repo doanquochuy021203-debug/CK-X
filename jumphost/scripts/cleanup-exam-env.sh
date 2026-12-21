@@ -22,7 +22,7 @@ ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-ap
 #cleanup docker env
 log "Cleaning up docker environment"
 docker system prune -a --volumes -fa
-docker network prune -fa
+docker network prune -f
 docker image prune -fa
 
 # Remove the exam environment directory
