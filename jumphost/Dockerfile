@@ -34,11 +34,15 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
     && mv kubectl /usr/local/bin/kubectl; \
     fi
 
-# Install Helm
-RUN curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
-    && chmod 700 get_helm.sh \
-    && ./get_helm.sh \
-    && rm get_helm.sh
+# Install Helm (pinned v3 release, verified against the published .sha256sum)
+ARG HELM_VERSION=v3.22.2
+RUN cd /tmp \
+    && curl -fsSL --retry 3 --retry-delay 2 -o "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" "https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" \
+    && curl -fsSL --retry 3 --retry-delay 2 -o "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz.sha256sum" "https://get.helm.sh/helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz.sha256sum" \
+    && sha256sum -c "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz.sha256sum" \
+    && tar -xzf "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" "linux-${TARGETARCH}/helm" \
+    && install -m 0755 "linux-${TARGETARCH}/helm" /usr/local/bin/helm \
+    && rm -rf "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz" "helm-${HELM_VERSION}-linux-${TARGETARCH}.tar.gz.sha256sum" "linux-${TARGETARCH}"
 
 #override docker daemon to use cfg2group
 RUN echo '{ "exec-opts": ["native.cgroupdriver=cgroupfs"] }' > /etc/docker/daemon.json
