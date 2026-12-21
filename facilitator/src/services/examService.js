@@ -98,6 +98,10 @@ async function createExam(examData) {
  * @param {string} examId - The exam ID
  * @param {number} nodeCount - Number of nodes to prepare
  */
+const KIND_VERSIONS = ['v1.37.0', 'v1.36.4'];
+const KIND_CONTROL_PLANES = [1, 3];
+const KIND_UPGRADE_TARGETS = { 'v1.36.4': 'v1.37.0' };
+
 function validateExamConfig(config) {
   if (!config || !['k3d', 'kind'].includes(config.engine || 'k3d')) {
     return 'engine must be either k3d or kind';
@@ -118,6 +122,15 @@ function validateExamConfig(config) {
       }
       if (cluster.addons !== undefined && (!Array.isArray(cluster.addons) || cluster.addons.some(addon => typeof addon !== 'string'))) {
         return `cluster ${cluster.name} addons must be an array of strings`;
+      }
+      if (cluster.version !== undefined && !KIND_VERSIONS.includes(cluster.version)) {
+        return `cluster ${cluster.name} version must be one of ${KIND_VERSIONS.join(', ')}`;
+      }
+      if (cluster.controlPlanes !== undefined && !KIND_CONTROL_PLANES.includes(cluster.controlPlanes)) {
+        return `cluster ${cluster.name} controlPlanes must be 1 or 3`;
+      }
+      if (cluster.upgradeTarget !== undefined && KIND_UPGRADE_TARGETS[cluster.version || KIND_VERSIONS[0]] !== cluster.upgradeTarget) {
+        return `cluster ${cluster.name} upgradeTarget must be v1.37.0 and newer than version`;
       }
     }
   }
@@ -471,5 +484,6 @@ module.exports = {
   getExamQuestions,
   evaluateExam,
   endExam,
-  getExamResult
+  getExamResult,
+  validateExamConfig
 }; 
