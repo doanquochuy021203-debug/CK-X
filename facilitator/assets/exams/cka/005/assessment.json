@@ -89,7 +89,7 @@
       "namespace": "monitoring-lab",
       "machineHostname": "cka-c1",
       "context": "cka-c1",
-      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Use kubectl top to find the pod in namespace monitoring-lab with label tier=backend that is consuming the most CPU, and write its pod name to /home/candidate/exam/4/pod.txt. Then use kubectl top node to find the worker node with the highest memory utilization (ignore the control-plane node) and write its worker node name to /home/candidate/exam/4/node.txt. Write only the name in each file.",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Use kubectl top to find the pod in namespace monitoring-lab with label tier=backend that is consuming the most CPU, and write its pod name to /home/candidate/exam/4/pod.txt. Then use kubectl top node to find the worker node with the highest memory usage, as sorted by kubectl top node --sort-by=memory (ignore the control-plane node) and write its worker node name to /home/candidate/exam/4/node.txt. Write only the name in each file.",
       "concepts": [
         "kubectl top",
         "metrics-server",
@@ -105,7 +105,7 @@
         },
         {
           "id": "2",
-          "description": "Recorded node is the worker node with the highest memory utilization",
+          "description": "Recorded node is the worker node with the highest memory usage",
           "verificationScriptFile": "q4_s2_validate_memory_node.sh",
           "expectedOutput": "0",
           "weightage": 1
@@ -461,7 +461,7 @@
       "namespace": "rollout-lab",
       "machineHostname": "cka-c1",
       "context": "cka-c1",
-      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Work with the existing Deployment api in namespace rollout-lab, whose container is named nginx. Configure its strategy as RollingUpdate with maxSurge=1 and maxUnavailable=0. Update its image from nginx:1.25 to nginx:1.27, then update it to the bad release image nginx:does-not-exist. Use kubectl rollout undo to return to the valid nginx:1.27 revision. Finish with four Ready replicas and at least three revisions in rollout history. Then create an HPA named api targeting Deployment api, with autoscaling/v2, minReplicas=2, maxReplicas=6, CPU utilization target 60%, and scaleDown stabilizationWindowSeconds=120. The HPA condition ScalingActive must be True.",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Work with the existing Deployment api in namespace rollout-lab, whose container is named nginx. Configure its strategy as RollingUpdate with maxSurge=1 and maxUnavailable=0. Update its image from nginx:1.25 to nginx:1.27, then update it to the bad release image nginx:does-not-exist. Use kubectl rollout undo to return to the valid nginx:1.27 revision. Finish with at least three revisions in rollout history and the Deployment fully rolled out (after the HPA below is created it may change the replica count; at least minReplicas Pods must stay Ready). Then create an HPA named api targeting Deployment api, with autoscaling/v2, minReplicas=2, maxReplicas=6, CPU utilization target 60%, and scaleDown stabilizationWindowSeconds=120. The HPA condition ScalingActive must be True.",
       "concepts": [
         "rolling updates",
         "rollback",
@@ -471,7 +471,7 @@
       "verification": [
         {
           "id": "1",
-          "description": "Deployment is rolled back to nginx:1.27 with the requested strategy and four Ready replicas",
+          "description": "Deployment is rolled back from the bad release to nginx:1.27 with the requested strategy and at least minReplicas Ready Pods",
           "verificationScriptFile": "q16_s1_validate_rollback.sh",
           "expectedOutput": "0",
           "weightage": 5

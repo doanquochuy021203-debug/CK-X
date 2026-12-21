@@ -34,18 +34,23 @@ Common issue: starting kubelet without enabling it leaves the node vulnerable to
 
 Domain: Troubleshooting; cluster: cka-c2 (node: cka-c2-control-plane).
 
-1. Inspect the static Pod and its container logs on the control plane:
+1. Diagnose on the control plane node. The static Pod's containers keep exiting, so look at all containers (`-a`), read the logs of the last failed one, and check the kubelet journal:
 
    ```bash
    ssh cka-c2-control-plane
    crictl ps -a --name kube-scheduler
-   crictl logs <scheduler-container-id>
+   crictl logs <scheduler-container-id>          # the newest Exited container
+   journalctl -u kubelet --no-pager | grep -i scheduler | tail -n 20
+   grep -n -- '--' /etc/kubernetes/manifests/kube-scheduler.yaml
    ```
 
-2. The KIND node shell is already root. Read the manifest and logs, identify the invalid argument or path, and correct the manifest in place:
+   The log reports that `/etc/kubernetes/ckx-missing-scheduler.conf` does not exist. The manifest passes `--kubeconfig=/etc/kubernetes/ckx-missing-scheduler.conf`, while the real file is `/etc/kubernetes/scheduler.conf` (`ls /etc/kubernetes/*.conf`).
+
+2. The KIND node shell is already root. Correct the path in the manifest in place, so the flag reads `--kubeconfig=/etc/kubernetes/scheduler.conf`:
 
    ```bash
    vi /etc/kubernetes/manifests/kube-scheduler.yaml
+   # or: sed -i 's#/etc/kubernetes/ckx-missing-scheduler.conf#/etc/kubernetes/scheduler.conf#' /etc/kubernetes/manifests/kube-scheduler.yaml
    ```
 
    Kubelet will recreate the static Pod from the corrected file.
@@ -64,18 +69,23 @@ Common issue: a Pod can have a node assignment while its phase is Pending if the
 
 Domain: Troubleshooting; cluster: cka-c2 (node: cka-c2-control-plane).
 
-1. Inspect the static Pod and its container logs:
+1. Diagnose on the control plane node: list all controller-manager containers, read the logs of the newest one, check the kubelet journal, and read the manifest flags:
 
    ```bash
    ssh cka-c2-control-plane
    crictl ps -a --name kube-controller-manager
-   crictl logs <controller-manager-container-id>
+   crictl logs <controller-manager-container-id>  # the newest Exited container
+   journalctl -u kubelet --no-pager | grep -i controller-manager | tail -n 20
+   grep -n -- '--' /etc/kubernetes/manifests/kube-controller-manager.yaml
    ```
 
-2. The KIND node shell is already root. Correct the invalid controller-manager certificate path or argument reported by the container logs:
+   The log reports that `/etc/kubernetes/pki/ckx-missing-ca.crt` cannot be read. The manifest passes `--root-ca-file=/etc/kubernetes/pki/ckx-missing-ca.crt`, while the cluster CA is `/etc/kubernetes/pki/ca.crt` (`ls /etc/kubernetes/pki/`).
+
+2. The KIND node shell is already root. Correct the flag in place so it reads `--root-ca-file=/etc/kubernetes/pki/ca.crt`:
 
    ```bash
    vi /etc/kubernetes/manifests/kube-controller-manager.yaml
+   # or: sed -i 's#/etc/kubernetes/pki/ckx-missing-ca.crt#/etc/kubernetes/pki/ca.crt#' /etc/kubernetes/manifests/kube-controller-manager.yaml
    ```
 
 3. Check the controller-manager and the Deployment's created replicas:
@@ -117,7 +127,7 @@ Host: `cka-c1`
    ```bash
    kubectl top node -l '!node-role.kubernetes.io/control-plane' --sort-by=memory
    ```
-   The first line is the worker node with the highest memory utilization. Use the `MEMORY%` column, which is the fifth column, to compare nodes. The `MEMORY(bytes)` column is an absolute value, so it is not used for comparison.
+   `--sort-by=memory` sorts by the absolute `MEMORY(bytes)` column, so the first line is the worker node that uses the most memory. The `cache-filler` Pod on `cka-c1-worker` keeps 512Mi in a memory-backed `emptyDir` (tmpfs), which counts toward the node's memory usage.
 
 5. Write the worker node name to the answer file:
    ```bash
@@ -648,7 +658,7 @@ Domain: Workloads. Cluster: cka-c1.
        kubectl --context cka-c1 -n rollout-lab set image deployment/api nginx=nginx:does-not-exist
        kubectl --context cka-c1 -n rollout-lab rollout history deployment/api
 
-3. Undo the bad release and wait until all four replicas are Ready:
+3. Undo the bad release and wait until the rollout completes. `rollout undo` re-activates the nginx:1.27 ReplicaSet as a new, highest revision, so the history keeps the bad revision below it:
 
        kubectl --context cka-c1 -n rollout-lab rollout undo deployment/api
        kubectl --context cka-c1 -n rollout-lab rollout status deployment/api
@@ -681,7 +691,7 @@ Domain: Workloads. Cluster: cka-c1.
        EOF
        kubectl --context cka-c1 -n rollout-lab get hpa.v2.autoscaling api -o yaml
 
-   Confirm the image, strategy, history, readiness, HPA limits, CPU target, behavior window, and ScalingActive=True. Common mistakes include rolling back before the valid revision is recorded, using the wrong container name in set image, or choosing an older HPA API version.
+   Confirm the image, strategy, history, readiness, HPA limits, CPU target, behavior window, and ScalingActive=True. The idle nginx Pods use almost no CPU, so after the 120 s scale-down window the HPA reduces api from 4 to minReplicas=2 replicas; this is expected and is not graded as a failure. Common mistakes include rolling back before the valid revision is recorded, using the wrong container name in set image, or choosing an older HPA API version.
 
 ## Question 17: Schedule batch pods, inject configuration, and expand a PVC
 
@@ -827,4 +837,4 @@ kubectl --context cka-c1 -n stateful-lab patch pvc data-claim -p '{"spec":{"reso
 kubectl --context cka-c1 -n stateful-lab get pvc data-claim -o jsonpath='{.spec.resources.requests.storage}{"\n"}'
 ```
 
-Common mistakes: forgetting the toleration (pods stay Pending on worker2), using only the toleration without nodeAffinity (pods may land on worker), using `preferred` instead of `required` affinity, mounting the Secret without `readOnly: true`, using a different volume name than `data` for the Pod, or trying to shrink the PVC (Kubernetes does not allow it).
+Common mistakes: forgetting the toleration (pods stay Pending on worker2), using only the toleration without nodeAffinity (pods may land on worker), using `preferred` instead of `required` affinity, mounting the Secret without `readOnly: true`, using a different volume name than `data` for the Pod, or trying to shrink the PVC (Kubernetes does not allow it). Do not re-apply `data-claim.yaml` (1Gi) after step 6: the API rejects it as a shrink; change the size only with `kubectl patch` or `kubectl edit`.
