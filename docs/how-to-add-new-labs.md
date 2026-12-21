@@ -2,6 +2,8 @@
 
 This guide explains how to create and contribute your own practice labs for the CK-X Simulator. By following these steps, you can create custom assessment scenarios for Kubernetes certification preparation (CKAD, CKA, CKS) or other container-related topics.
 
+> **CKA labs:** design them with [`cka-exam-blueprint.md`](cka-exam-blueprint.md) (exam format, domain weights, competency IDs, coverage of existing labs).
+
 ## Lab Structure Overview
 
 Each lab in CK-X Simulator consists of:

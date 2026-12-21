@@ -67,6 +67,10 @@ Each lab picks its engine in `config.json`; labs without `engine` use k3d, so ol
 
 Use `ckx-node` in setup and validation scripts. `ssh <cluster>` and `ssh <node>` aliases in the jumphost `~/.ssh/config` set `RemoteCommand`, so they are interactive only (`ssh cka-c1 <cmd>` is refused).
 
+## Designing CKA Labs
+
+Before designing or reviewing a CKA lab, read `docs/cka-exam-blueprint.md`: real exam format, the five domains with official weights, competency IDs (`TS-1`, `CA-3`, ...) to put first in each question's `concepts`, points-per-domain ranges, fault-injection rules and the coverage of existing CKA labs (update that coverage section when a CKA lab changes).
+
 ## Verifying a Lab
 
 A lab is done only after a live run through the facilitator API (`POST /api/v1/exams`, `/evaluate`, `/terminate`), not just static checks:

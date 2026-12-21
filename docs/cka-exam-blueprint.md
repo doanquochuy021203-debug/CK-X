@@ -1,0 +1,153 @@
+# CKA Exam Blueprint for Lab Authors
+
+Use this file whenever you design or review a CKA lab (human or AI). Every CKA mock exam in CK-X must follow
+the exam format, cover the domains with the official weights, and tag each question with the competency IDs below.
+
+How to build and verify a lab technically: [`how-to-add-new-labs.md`](how-to-add-new-labs.md).
+
+## 1. Real exam format
+
+Source: Linux Foundation [CKA page](https://training.linuxfoundation.org/certifications/certified-kubernetes-administrator-cka/),
+[Important Instructions: CKA and CKAD](https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad),
+[CNCF CKA page](https://www.cncf.io/training/certification/cka/) (checked 2026-12-21). Re-check before relying on version numbers.
+
+| Item | Real exam | CK-X mock exam rule |
+|---|---|---|
+| Format | Online, proctored, performance-based tasks on the command line | Same: every question is a hands-on task graded by scripts, no multiple choice |
+| Duration | 2 hours | `examDurationInMinutes: 120` |
+| Tasks | 15–20 | 15–20 questions |
+| Passing score | 66% | `config.json`: `totalMarks: 100`, `lowScore: 50`, `mediumScore: 66` (pass mark), `highScore: 85`; total `weightage` = 100 |
+| Kubernetes version | v1.37 (moves to the newest minor ~4–8 weeks after release) | KIND labs use the pinned `kindest/node` version (see `how-to-add-new-labs.md`) |
+| Environment | Several clusters; each task names the host to `ssh` into, then `sudo -i` for root on nodes | KIND engine: `ssh cka-cX` per task (or `kubectl config use-context cka-cX`), `ssh <node>` for node work |
+
+Average time per task is 6–8 minutes. Design tasks a prepared candidate can finish in 3–12 minutes; a few harder
+multi-step tasks are fine, but no task should need more than ~15 minutes.
+
+## 2. Domains, weights and competency IDs
+
+| Domain | Weight | ID | Competency |
+|---|---|---|---|
+| Storage | 10% | STO-1 | Implement storage classes and dynamic volume provisioning |
+| | | STO-2 | Configure volume types, access modes and reclaim policies |
+| | | STO-3 | Manage persistent volumes and persistent volume claims |
+| Troubleshooting | 30% | TS-1 | Troubleshoot clusters and nodes |
+| | | TS-2 | Troubleshoot cluster components |
+| | | TS-3 | Monitor cluster and application resource usage |
+| | | TS-4 | Manage and evaluate container output streams |
+| | | TS-5 | Troubleshoot services and networking |
+| Workloads & Scheduling | 15% | WL-1 | Understand application deployments and how to perform rolling update and rollbacks |
+| | | WL-2 | Use ConfigMaps and Secrets to configure applications |
+| | | WL-3 | Configure workload autoscaling |
+| | | WL-4 | Understand the primitives used to create robust, self-healing, application deployments |
+| | | WL-5 | Configure Pod admission and scheduling (limits, node affinity, etc.) |
+| Cluster Architecture, Installation & Configuration | 25% | CA-1 | Manage role based access control (RBAC) |
+| | | CA-2 | Prepare underlying infrastructure for installing a Kubernetes cluster |
+| | | CA-3 | Create and manage Kubernetes clusters using kubeadm |
+| | | CA-4 | Manage the lifecycle of Kubernetes clusters |
+| | | CA-5 | Implement and configure a highly-available control plane |
+| | | CA-6 | Use Helm and Kustomize to install cluster components |
+| | | CA-7 | Understand extension interfaces (CNI, CSI, CRI, etc.) |
+| | | CA-8 | Understand CRDs, install and configure operators |
+| Services & Networking | 20% | SN-1 | Understand connectivity between Pods |
+| | | SN-2 | Define and enforce Network Policies |
+| | | SN-3 | Use ClusterIP, NodePort, LoadBalancer service types and endpoints |
+| | | SN-4 | Use the Gateway API to manage Ingress traffic |
+| | | SN-5 | Know how to use Ingress controllers and Ingress resources |
+| | | SN-6 | Understand and use CoreDNS |
+
+## 3. Rules for a CKA mock exam
+
+### Points per domain (total = 100)
+
+The sum of `weightage` of the questions in a domain must be within ±3 points of the official weight:
+
+| Domain | Target points | Allowed range |
+|---|---|---|
+| Troubleshooting | 30 | 27–33 |
+| Cluster Architecture, Installation & Configuration | 25 | 22–28 |
+| Services & Networking | 20 | 17–23 |
+| Workloads & Scheduling | 15 | 12–18 |
+| Storage | 10 | 7–13 |
+
+A question that spans two domains counts its points in its primary domain; state the split in the plan if it is mixed.
+Keep one question at roughly 4–8 points; split anything bigger into separate questions.
+
+### Coverage
+
+- Each exam covers at least 20 of the 27 competencies. Together, a series of three mock exams covers all 27.
+- Troubleshooting has at least 4 questions, at least one each for TS-1 (node) and TS-2 (control plane component),
+  solved on the node itself (`ssh <node>`, `crictl`, `journalctl`, `/etc/kubernetes/manifests`).
+- Do not repeat a scenario already used in another CK-X CKA lab (see section 5); vary the fault, not just the names.
+
+### Question text
+
+- English, imperative, specific: exact resource names, namespaces, images (pinned tags), ports, file paths.
+- Start with where to work, as the real exam does: `Use context cka-c1` / `ssh cka-c2-control-plane`, and set
+  `context` and `machineHostname` in `assessment.json` to the same cluster.
+- Say exactly where to save output files (`/home/candidate/exam/<N>/...`) and in which format.
+- Never hint at the solution command in the task text; hints belong in `answers.md`.
+
+### Tagging
+
+Put the competency IDs first in each question's `concepts` array, followed by free-text concepts, for example:
+
+```json
+"concepts": ["TS-2", "WL-5", "static pods", "kube-scheduler"]
+```
+
+### Fault-injection scenarios
+
+- Breaking scenarios (kubelet, static pod manifests, etcd, CNI, CoreDNS, kube-proxy, apiserver) run only on clusters
+  dedicated to breaking (for example `cka-c2`, `cka-c3`), never on the shared workload cluster.
+- A fault that takes down a whole cluster API (for example a broken kube-apiserver manifest) gets a cluster of its own.
+- Every question must be independent: solving them in any order gives the same score.
+
+### Grading
+
+Follow the script conventions and the verification checklist in `how-to-add-new-labs.md`: behaviour-based checks,
+fail fast, every step FAILs before solving and PASSes after following `answers.md`, untouched exam scores 0/100,
+fully solved exam scores 100/100.
+
+## 4. Planning template
+
+Every new CKA mock exam plan includes this table (one row per question):
+
+| # | Cluster / host | Competency IDs | Domain | Points | Setup (fault or starting state) | Candidate task | Grading steps (behaviour checked) | Risks (e.g. default state passes by accident) |
+|---|---|---|---|---|---|---|---|---|
+
+and a coverage matrix of the 27 competency IDs × existing and new exams.
+
+## 5. Coverage of existing CKA labs
+
+### cka-005: CKA Mock Exam 1 – Multi-cluster (KIND)
+
+Derived from `facilitator/assets/exams/cka/005/assessment.json` (`context`, `concepts`, `weightage`).
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---|---|
+| 1 | cka-c2 | TS-1 | 5 | Worker NotReady: kubelet stopped and disabled |
+| 2 | cka-c2 | TS-2, WL-5 | 5 | kube-scheduler static pod broken, new pods Pending |
+| 3 | cka-c2 | TS-2, WL-1 | 5 | kube-controller-manager static pod broken, Deployments create no pods |
+| 4 | cka-c1 | TS-3 | 4 | `kubectl top`: find the busiest pod and worker node |
+| 5 | cka-c1 | TS-4, WL-2 | 5 | CrashLoopBackOff found through logs of a multi-container pod |
+| 6 | cka-c1 | TS-5, SN-3 | 6 | Service has no endpoints (selector/targetPort) |
+| 7 | cka-c2 | CA-4 | 7 | etcd snapshot save and restore |
+| 8 | cka-c1 | CA-1 | 5 | ServiceAccount, Role/ClusterRole and bindings |
+| 9 | cka-c1 | CA-6 | 5 | Helm install from a local chart and a Kustomize overlay |
+| 10 | cka-c1 | CA-8 | 4 | Install a CRD and create a custom resource |
+| 11 | cka-c3 | CA-7, SN-1 | 4 | Cluster without CNI: install Calico with the right pod CIDR |
+| 12 | cka-c1 | SN-2 | 5 | NetworkPolicy with namespace and pod selectors |
+| 13 | cka-c1 | SN-4 | 5 | Gateway and HTTPRoute with path routing and URL rewrite |
+| 14 | cka-c1 | SN-5, SN-3 | 5 | NodePort Service and Ingress with path routing |
+| 15 | cka-c1 | SN-6 | 5 | CoreDNS forwarding for a custom domain |
+| 16 | cka-c1 | WL-1, WL-3 | 8 | Rolling update, rollback and HPA (autoscaling/v2) |
+| 17 | cka-c1 | WL-5, WL-2, STO-1, STO-2, STO-3 | 17 | Node affinity, taints/tolerations, ConfigMap/Secret, StorageClass, PVC and resize |
+
+Points per domain: Troubleshooting 30, Cluster Architecture 25, Services & Networking 20, Workloads & Scheduling + Storage 25 (Q16 8, Q17 17).
+
+Not covered yet (priority for the next mock exams): **CA-2** prepare infrastructure, **CA-3** kubeadm create/manage
+(token, join), **CA-5** highly-available control plane, **WL-4** self-healing primitives (probes, PDB, restart
+policies, drain), and lifecycle work other than etcd for **CA-4** (kubeadm upgrade, cordon/drain). **STO-1/2/3**
+and **WL-2** are only covered inside the large Q17 and deserve their own questions.
+
+Update this section whenever a CKA lab is added or changed.
