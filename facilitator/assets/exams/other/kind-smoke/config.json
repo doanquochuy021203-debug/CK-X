@@ -3,7 +3,7 @@
   "engine": "kind",
   "workerNodes": 2,
   "clusters": [
-    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server"] },
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "addons": ["metrics-server", "metallb", "ingress-nginx", "gateway-api"] },
     { "name": "cka-c2", "workers": 1, "cni": "calico", "addons": ["metrics-server"] }
   ],
   "answers": "assets/exams/other/kind-smoke/answers.md",
