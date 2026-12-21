@@ -48,7 +48,8 @@ fi
 kubectl --context "$CTX" run "$ALLOW_POD" -n egress-fix-ns --labels="app=web-app" --rm -i --restart=Never --pod-running-timeout=60s --image=busybox:1.35 --command -- wget -T 5 -qO- http://egress-target-svc/ >/dev/null
 
 # Deny check: temporary busybox pod with label app=web-app must NOT reach port 8080 (targetPort 8080).
-if kubectl --context "$CTX" run "$DENY_POD" -n egress-fix-ns --labels="app=web-app" --rm -i --restart=Never --pod-running-timeout=60s --image=busybox:1.35 --command -- wget -T 5 -qO- http://egress-target-svc:8080/ >/dev/null 2>&1; then
+# kube-router programs policy rules a few seconds after a pod starts, so wait first and then probe three times.
+if kubectl --context "$CTX" run "$DENY_POD" -n egress-fix-ns --labels="app=web-app" --rm -i --restart=Never --pod-running-timeout=60s --image=busybox:1.35 --command -- sh -c 'sleep 8; for i in 1 2 3; do wget -T 3 -qO- http://egress-target-svc:8080/ >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1' >/dev/null 2>&1; then
   echo "NetworkPolicy unexpectedly permits egress to port 8080"
   exit 1
 fi

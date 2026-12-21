@@ -53,7 +53,8 @@ spec:
         - containerPort: 80
 EOF
 
-# Tạo service backend trên port 8080 → targetPort 80
+# Tạo service backend dạng headless (sai) trên port 8080 → targetPort 80; clusterIP là immutable nên xóa service cũ trước
+kubectl --context k3d-cluster delete service backend-svc -n connectivity-ns --ignore-not-found
 kubectl --context k3d-cluster apply -f - <<EOF
 apiVersion: v1
 kind: Service
@@ -61,6 +62,7 @@ metadata:
   name: backend-svc
   namespace: connectivity-ns
 spec:
+  clusterIP: None
   selector:
     app: backend-app
   ports:

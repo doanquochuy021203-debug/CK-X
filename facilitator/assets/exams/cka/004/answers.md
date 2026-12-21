@@ -72,6 +72,8 @@ kubectl get secret exam-tls -n tls-ns
 
 ## Q4: Mount TLS Secret vào Pod
 
+Secret `pod-tls` đã được tạo sẵn trong `tls-ns` bởi setup.
+
 ```yaml
 # tls-pod.yaml
 apiVersion: v1
@@ -90,7 +92,7 @@ spec:
   volumes:
   - name: tls-certs
     secret:
-      secretName: exam-tls
+      secretName: pod-tls
 ```
 
 ```bash
@@ -228,6 +230,31 @@ kubectl get svc external-db-svc -n external-ns
 ---
 
 ## Q9: Pod-to-pod Connectivity Test
+
+Service `backend-svc` đang là headless (`clusterIP: None`). Xóa và tạo lại thành ClusterIP thường (`clusterIP` là immutable nên phải xóa trước):
+
+```bash
+kubectl delete service backend-svc -n connectivity-ns
+```
+
+```yaml
+# backend-svc.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: connectivity-ns
+spec:
+  selector:
+    app: backend-app
+  ports:
+  - port: 8080
+    targetPort: 80
+```
+
+```bash
+kubectl apply -f backend-svc.yaml
+```
 
 ```yaml
 # connectivity-test.yaml
@@ -437,23 +464,24 @@ kubectl get pod memory-hog -n oom-fix-ns
 
 ---
 
-## Q15: Fix Ingress 404 - Sai serviceName
+## Q15: Fix Ingress 404 - Sai serviceName và port
 
 ```bash
 # Xem ingress hiện tại
 kubectl get ingress broken-ingress -n ingress-fix-ns -o yaml
 
-# Sửa backend service name
+# Sửa backend service name và port
 kubectl edit ingress broken-ingress -n ingress-fix-ns
 # Tìm tên service sai, đổi thành: correct-app-svc
+# Tìm port sai (8080), đổi thành: 80
 ```
 
-Hoặc dùng patch:
+Hoặc dùng patch (thay cả name và port):
 
 ```bash
 kubectl patch ingress broken-ingress -n ingress-fix-ns \
   --type='json' \
-  -p='[{"op": "replace", "path": "/spec/rules/0/http/paths/0/backend/service/name", "value": "correct-app-svc"}]'
+  -p='[{"op": "replace", "path": "/spec/rules/0/http/paths/0/backend/service/name", "value": "correct-app-svc"}, {"op": "replace", "path": "/spec/rules/0/http/paths/0/backend/service/port/number", "value": 80}]'
 ```
 
 ---

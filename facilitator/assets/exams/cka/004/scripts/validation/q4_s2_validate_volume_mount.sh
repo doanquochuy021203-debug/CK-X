@@ -1,17 +1,17 @@
 #!/bin/bash
 set -e
 
-# Q4 S2: Kiểm tra Pod tls-pod mount secret exam-tls tại /etc/tls
+# Q4 S2: Kiểm tra Pod tls-pod mount secret pod-tls tại /etc/tls
 
 kubectl --context k3d-cluster get pod tls-pod -n tls-ns || {
   echo "Pod tls-pod not found in namespace tls-ns"
   exit 1
 }
 
-# Kiểm tra volume dùng secret exam-tls
+# Kiểm tra volume dùng secret pod-tls
 VOLUME_SECRET=$(kubectl --context k3d-cluster get pod tls-pod -n tls-ns -o jsonpath='{.spec.volumes[*].secret.secretName}')
-if ! echo "$VOLUME_SECRET" | grep -q "exam-tls"; then
-  echo "Pod tls-pod does not have a volume using secret 'exam-tls'. Got: $VOLUME_SECRET"
+if ! echo "$VOLUME_SECRET" | grep -q "pod-tls"; then
+  echo "Pod tls-pod does not have a volume using secret 'pod-tls'. Got: $VOLUME_SECRET"
   exit 1
 fi
 

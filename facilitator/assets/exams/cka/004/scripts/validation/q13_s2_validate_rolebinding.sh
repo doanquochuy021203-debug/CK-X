@@ -23,13 +23,13 @@ if ! echo "$SUBJECT_NAME" | grep -q "limited-sa"; then
 fi
 
 # Kiểm tra auth can-i
-CAN_I=$(kubectl --context k3d-cluster auth can-i list configmaps --as=system:serviceaccount:rbac-fix-ns:limited-sa -n rbac-fix-ns 2>/dev/null || echo "no")
+CAN_I=$(kubectl --context k3d-cluster auth can-i list configmaps --as=system:serviceaccount:rbac-fix-ns:limited-sa -n rbac-fix-ns 2>/dev/null || true)
 if [[ "$CAN_I" != "yes" ]]; then
   echo "ServiceAccount limited-sa still cannot list configmaps in rbac-fix-ns. Got: $CAN_I"
   exit 1
 fi
 
-CAN_DELETE=$(kubectl --context k3d-cluster auth can-i delete configmaps --as=system:serviceaccount:rbac-fix-ns:limited-sa -n rbac-fix-ns 2>/dev/null || echo "no")
+CAN_DELETE=$(kubectl --context k3d-cluster auth can-i delete configmaps --as=system:serviceaccount:rbac-fix-ns:limited-sa -n rbac-fix-ns 2>/dev/null || true)
 if [[ "$CAN_DELETE" != "no" ]]; then
   echo "ServiceAccount limited-sa must not be allowed to delete configmaps. Got: $CAN_DELETE"
   exit 1

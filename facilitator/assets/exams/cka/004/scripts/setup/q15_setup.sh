@@ -62,7 +62,7 @@ spec:
           service:
             name: wrong-app-svc
             port:
-              number: 80
+              number: 8080
 EOF
 
 echo "Setup completed for Question 15"

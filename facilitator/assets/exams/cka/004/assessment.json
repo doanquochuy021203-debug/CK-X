@@ -86,7 +86,7 @@
       "id": "4",
       "namespace": "tls-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `tls-ns`, create a Pod named `tls-pod` that mounts the TLS Secret `exam-tls` as a volume:\n\n- Image: `nginx:1.25`\n- Mount the secret `exam-tls` as a volume named `tls-certs` at mount path `/etc/tls`\n- The pod must be in `Running` state\n\nNote: The TLS Secret `exam-tls` should already exist in namespace `tls-ns` (created in Q3 or pre-created).",
+      "question": "In namespace `tls-ns`, create a Pod named `tls-pod` that mounts the TLS Secret `pod-tls` as a volume:\n\n- Image: `nginx:1.25`\n- Mount the secret `pod-tls` as a volume named `tls-certs` at mount path `/etc/tls`\n- The pod must be in `Running` state\n\nNote: The TLS Secret `pod-tls` is pre-created in namespace `tls-ns`.",
       "concepts": [
         "cluster-architecture",
         "secrets",
@@ -103,7 +103,7 @@
         },
         {
           "id": "2",
-          "description": "Pod mounts secret exam-tls as volume at /etc/tls",
+          "description": "Pod mounts secret pod-tls as volume at /etc/tls",
           "verificationScriptFile": "q4_s2_validate_volume_mount.sh",
           "expectedOutput": "0",
           "weightage": 3
@@ -230,7 +230,7 @@
       "id": "9",
       "namespace": "connectivity-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `connectivity-ns`, two deployments `frontend-app` and `backend-app` have been pre-created. The backend has a service `backend-svc` on port `8080`.\n\nVerify pod-to-pod connectivity by:\n1. Check that the service `backend-svc` has a non-None ClusterIP\n2. Create a test pod named `connectivity-test` using image `busybox:1.35` with command `[\"/bin/sh\", \"-c\", \"wget -qO- http://backend-svc:8080 && sleep 3600\"]` in namespace `connectivity-ns`\n3. Ensure the `connectivity-test` pod is in `Running` state\n\nNote: The backend service may return any HTTP response or even timeout — we are testing connectivity, not content.",
+      "question": "In namespace `connectivity-ns`, two deployments `frontend-app` and `backend-app` have been pre-created. The backend has a service `backend-svc` on port `8080`, but it was created incorrectly.\n\nFix and verify pod-to-pod connectivity by:\n1. The service `backend-svc` was created as a headless Service (`clusterIP: None`), so its name resolves directly to the backend Pod IPs and port `8080` is never translated to the container port `80`. Recreate `backend-svc` as a normal `ClusterIP` Service with the same name, selector `app: backend-app`, port `8080` and targetPort `80`. Delete the existing Service first, because `clusterIP` cannot be changed in place\n2. Create a test pod named `connectivity-test` using image `busybox:1.35` with command `[\"/bin/sh\", \"-c\", \"wget -qO- http://backend-svc:8080 && sleep 3600\"]` in namespace `connectivity-ns`\n3. Ensure the `connectivity-test` pod is in `Running` state\n\nNote: The backend service may return any HTTP response or even timeout — we are testing connectivity, not content.",
       "concepts": [
         "services-networking",
         "services",
@@ -239,7 +239,7 @@
       "verification": [
         {
           "id": "1",
-          "description": "Service backend-svc has a non-None ClusterIP",
+          "description": "Service backend-svc has a non-None ClusterIP and maps port 8080 to targetPort 80",
           "verificationScriptFile": "q9_s1_validate_clusterip.sh",
           "expectedOutput": "0",
           "weightage": 2
@@ -404,7 +404,7 @@
       "id": "15",
       "namespace": "ingress-fix-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `ingress-fix-ns`, an Ingress named `broken-ingress` is returning 404 because the backend service name is incorrect.\n\nFix the Ingress `broken-ingress` so that:\n- The backend service name is corrected to `correct-app-svc`\n- The backend service port is `80`\n- The host remains `app.exam.local`\n- The path `/` with pathType `Prefix` is preserved\n\nNote: The correct service `correct-app-svc` and its deployment have been pre-created.",
+      "question": "In namespace `ingress-fix-ns`, an Ingress named `broken-ingress` is returning 404 because the backend service name and port are incorrect.\n\nFix the Ingress `broken-ingress` so that:\n- The backend service name is corrected to `correct-app-svc`\n- The backend service port is `80`\n- The host remains `app.exam.local`\n- The path `/` with pathType `Prefix` is preserved\n\nNote: The correct service `correct-app-svc` and its deployment have been pre-created.",
       "concepts": [
         "troubleshooting",
         "ingress",
@@ -470,14 +470,14 @@
         {
           "id": "1",
           "description": "Service web-headless is headless (clusterIP None), its selector matches the web Pods, and it has endpoints for both Pods",
-          "verificationScriptFile": "q17_s1_validate_coredns_replicas.sh",
+          "verificationScriptFile": "q17_s1_validate_headless_service.sh",
           "expectedOutput": "0",
           "weightage": 3
         },
         {
           "id": "2",
           "description": "A probe pod resolves web-0.web-headless and web-1.web-headless to the podIPs of web-0 and web-1",
-          "verificationScriptFile": "q17_s2_validate_coredns_pods.sh",
+          "verificationScriptFile": "q17_s2_validate_headless_dns.sh",
           "expectedOutput": "0",
           "weightage": 2
         }
