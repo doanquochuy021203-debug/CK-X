@@ -28,8 +28,8 @@ hash=$(k get rs -l app=profile -o jsonpath='{range .items[*]}{.metadata.annotati
 [ -n "$hash" ] || { echo 'newest ReplicaSet not found' >&2; exit 1; }
 pod=$(k get pods -l "app=profile,pod-template-hash=$hash" -o jsonpath='{range .items[*]}{.metadata.name}|{.metadata.deletionTimestamp}|{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' | awk -F'|' '$2 == "" && $3 == "True" {print $1; exit}')
 [ -n "$pod" ] || { echo 'no Ready Pod in the newest ReplicaSet' >&2; exit 1; }
-content=$(timeout 20 k exec "$pod" -- cat /etc/profile-config/app.properties 2>/dev/null) || { echo "cannot read /etc/profile-config/app.properties in $pod" >&2; exit 1; }
+content=$(timeout 20 kubectl --context cka-c1 -n config-lab exec "$pod" -- cat /etc/profile-config/app.properties 2>/dev/null) || { echo "cannot read /etc/profile-config/app.properties in $pod" >&2; exit 1; }
 [ "$content" = "$expected" ] || { echo 'mounted app.properties differs' >&2; exit 1; }
-envpw=$(timeout 20 k exec "$pod" -- printenv DB_PASSWORD 2>/dev/null)
+envpw=$(timeout 20 kubectl --context cka-c1 -n config-lab exec "$pod" -- printenv DB_PASSWORD 2>/dev/null)
 [ "$envpw" = 'S3cr3t!' ] || { echo 'DB_PASSWORD env in the Pod is wrong' >&2; exit 1; }
 exit 0
