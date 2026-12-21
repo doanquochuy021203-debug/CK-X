@@ -178,14 +178,14 @@
         {
           "id": "1",
           "description": "Deployment cfg-app has all replicas Ready (pods Ready condition True)",
-          "verificationScriptFile": "q7_s1_validate_etcdctl_exists.sh",
+          "verificationScriptFile": "q7_s1_validate_cfg_ready.sh",
           "expectedOutput": "0",
           "weightage": 3
         },
         {
           "id": "2",
           "description": "Secret app-secret has API_TOKEN=ckx-token-ok and Service cfg-svc returns it over HTTP",
-          "verificationScriptFile": "q7_s2_validate_snapshot_file.sh",
+          "verificationScriptFile": "q7_s2_validate_cfg_svc_body.sh",
           "expectedOutput": "0",
           "weightage": 3
         }
@@ -401,7 +401,7 @@
         {
           "id": "1",
           "description": "Pod dns-client is Ready with dnsPolicy None, the correct resolv.conf, and resolves web-svc to its ClusterIP",
-          "verificationScriptFile": "q15_s1_validate_coredns_configmap.sh",
+          "verificationScriptFile": "q15_s1_validate_dnsconfig.sh",
           "expectedOutput": "0",
           "weightage": 5
         }

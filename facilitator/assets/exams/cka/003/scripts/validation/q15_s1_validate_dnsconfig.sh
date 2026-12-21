@@ -24,7 +24,7 @@ SVC_IP=$(kubectl get service web-svc -n "$NS" -o jsonpath='{.spec.clusterIP}' 2>
 [[ -n "$SVC_IP" ]] || { echo "Service web-svc not found in namespace $NS" >&2; exit 1; }
 
 OUT=$(kubectl exec -n "$NS" "$POD" -- nslookup web-svc 2>&1 || true)
-printf '%s\n' "$OUT" | awk -v ip="$SVC_IP" '/^Name:/{f=1} f && /^Address/ && $3==ip {ok=1} END{exit !ok}' \
+printf '%s\n' "$OUT" | awk -v ip="$SVC_IP" '/^Name:/{f=1} f && /^Address/ && ($2==ip || $3==ip) {ok=1} END{exit !ok}' \
   || { echo "nslookup web-svc did not return ClusterIP $SVC_IP" >&2; printf '%s\n' "$OUT" >&2; exit 1; }
 
 echo "dns-client uses kube-dns $KDNS with the correct dnsConfig and resolves web-svc to $SVC_IP - validation successful"
