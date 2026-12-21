@@ -1,6 +1,6 @@
 # Kế hoạch: CKA Mock Exam 2 (`cka-006`) và Mock Exam 3 (`cka-007`) trên KIND
 
-> **Trạng thái:** Plan đã duyệt (mục 7), chưa implement. Còn chờ xác nhận điểm 3 (RAM cka-007).
+> **Trạng thái:** Plan đã duyệt toàn bộ (mục 7), chưa implement. Bắt đầu từ Phase 0.
 > **Phạm vi:** 2 đề CKA mới, mỗi đề 17 câu, 120 phút, đạt 66%, tổng `weightage` = 100, viết tiếng Anh.
 > `cka-006` khó tương đương `cka-005`; `cka-007` khó hơn (nhiều câu nhiều bước, có HA và kubeadm upgrade).
 > **Tuân theo:** `docs/cka-exam-blueprint.md` (format, tỉ trọng ±3, mã năng lực, quy tắc câu phá hoại, mẫu bảng mục 4),
@@ -322,12 +322,12 @@ mỗi spike. Báo cáo vào `.spike/exam67/phase0/REPORT-<spike>.md` (không com
 1. **Nguồn binary cho kubeadm upgrade (cka-007 Q6): phương án A.** Binary kubeadm/kubelet v1.37.0 đặt sẵn trong
    `/opt/k8s-v1.37.0/` của node, chạy offline. Không làm repo apt (phương án B) trong đợt này.
 2. **Upgrade v1.36.4 → v1.37.0: đồng ý.** Không dùng v1.38.0 (phát hành 2026-12-16, chưa đủ 7 ngày).
-3. **RAM cka-007 (ước tính ≈ 8,3 GiB): chờ anh xác nhận phương án đã sửa.**
+3. **RAM cka-007 (ước tính ≈ 8,3 GiB): đã chốt như dưới.**
    - Cluster chỉ tồn tại khi đang thi: `env-setup-kind` tạo khi bắt đầu đề, `env-cleanup` xoá mọi cluster kind khi
      terminate. Lúc không thi, `kind-cluster` chỉ còn dockerd và 3 registry mirror; image nằm trên disk, không chiếm RAM.
    - `limits.memory: 10G` của `k8s-api-server` là **trần**, không phải RAM giữ sẵn. Vượt trần trong lúc thi thì kernel
      OOM-kill process trong container (node, etcd, apiserver) và đề hỏng giữa chừng. Nâng trần không tốn RAM khi không thi.
-   - **Đề xuất mới:** nếu S1 đo peak cka-007 > 8,5 GiB thì nâng trần lên 12 GB (I-7). Chỉ khi máy không đủ commit memory
+   - **Đã chốt:** nếu S1 đo peak cka-007 > 8,5 GiB thì nâng trần lên 12 GB (I-7). Chỉ khi máy không đủ commit memory
      lúc chạy cka-007 (dưới 12 GB trống) mới dùng phương án dự phòng: `cka-c3` bỏ worker, Q1 chuyển sang
      `cka-c3-control-plane3`.
 4. **cka-007 dài ≈ 139 phút: giữ nguyên.**
