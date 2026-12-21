@@ -1,6 +1,6 @@
 # Kế hoạch: Chuyển CK-X sang KIND multi-cluster để ôn CKA giống đề thật
 
-> **Trạng thái:** Phase 0 đã xong — Phase 1 đang thực hiện, làm lần lượt từng Phase
+> **Trạng thái:** Phase 0–4 đã xong; đang ở bước tích hợp chạy thật end-to-end (trước Phase 5)
 > **Mục tiêu:** Giữ nguyên cách chạy của CK-X (`docker compose up --build`, facilitator → jumphost → k8s-api-server),
 > nhưng cluster được tạo bằng **KIND (kubeadm thật)**, hỗ trợ **nhiều cluster trong một đề**, cho phép
 > **SSH vào node** để làm troubleshooting thật (kubelet, static pod, etcd, CNI), và tạo một bộ **Mock Exam CKA**
@@ -128,7 +128,7 @@ Host cka-*-control-plane cka-*-worker*
 
 - Pull sẵn image `kindest/node:<version>` khi `k8s-api-server` khởi động.
 - Thêm named volume cho `/var/lib/docker` của `k8s-api-server`, để không phải tải lại sau mỗi lần restart.
-- Chạy registry **pull-through cache** (`registry:3`) trong `k8s-api-server`, cấu hình containerd mirror trong node KIND qua `config_path` và file `hosts.toml` cho `docker.io`, `registry.k8s.io`, `quay.io` (không dùng patch `registry.mirrors` kiểu cũ). Từ lần thi thứ hai trở đi gần như không phải tải lại image.
+- Chạy registry **pull-through cache** (`registry:3.1.3`) trong `k8s-api-server`, cấu hình containerd mirror trong node KIND qua `config_path` và file `hosts.toml` cho `docker.io`, `registry.k8s.io`, `quay.io` (không dùng patch `registry.mirrors` kiểu cũ). Từ lần thi thứ hai trở đi gần như không phải tải lại image.
 - Đặt `fs.inotify.max_user_watches/instances` trong entrypoint, vì đây là lỗi kinh điển "too many open files" khi chạy nhiều cluster KIND.
 - `warmUpTimeInSeconds` tạm đặt **420**; đo lại và chốt cuối Phase 2.
 
@@ -143,12 +143,14 @@ Host cka-*-control-plane cka-*-worker*
 | etcdctl / etcdutl | v3.7.3 |
 | Calico | v3.33.1 |
 | metrics-server | v0.9.1 |
-| Gateway API CRD | v1.7.0 |
+| Gateway API CRD | v1.6.1 (Envoy Gateway v1.10.1 chỉ hỗ trợ Gateway API v1.6.1, lệch đã chấp nhận) |
 | Envoy Gateway | v1.10.1 |
+| Envoy proxy (data plane của Envoy Gateway) | `envoyproxy/envoy:distroless-v1.40.2` |
 | MetalLB | v0.16.1 |
 | ingress-nginx | v1.14.2 — đã ngừng bảo trì từ 03/2026; chỉ giữ để luyện Ingress, dùng IngressClass `nginx` |
+| Registry mirror (`registry`) | `registry:3.1.3` (pull-through cache, 3 mirror: docker.io / registry.k8s.io / quay.io) |
 
-Nguồn pin và ghi chú: `.spike/phase0/REPORT-versions.md`. Trước khi vendor, xác minh ngày phát hành của từng version, đặc biệt etcd v3.7.3, Gateway API v1.7.0 và MetalLB v0.16.1. Nếu bản nào chưa đủ 7 ngày, lùi về patch ổn định trước đó và ghi rõ lý do.
+Nguồn pin và ghi chú: `.spike/phase0/REPORT-versions.md`. Trước khi vendor, xác minh ngày phát hành của từng version, đặc biệt etcd v3.7.3, Gateway API v1.6.1 và MetalLB v0.16.1. Nếu bản nào chưa đủ 7 ngày, lùi về patch ổn định trước đó và ghi rõ lý do.
 
 ---
 
@@ -231,6 +233,19 @@ Thông tin giao diện khác đã được xác nhận:
 
 **Tiêu chí đạt:** Ingress, Gateway và LoadBalancer trả về HTTP 200 khi curl từ jumphost hoặc từ pod; lần warm-up thứ hai nhanh hơn rõ rệt.
 
+### Kết quả Phase 2
+**ĐẠT MỘT PHẦN.** HTTP 200 đạt khi curl từ pod hoặc từ shell/container trong dind; chưa đạt khi curl từ client ngoài network `kind`. Chi tiết: [`REPORT-W1.md`](.spike/phase2/REPORT-W1.md), [`REPORT-W2.md`](.spike/phase2/REPORT-W2.md), [`REPORT-W3.md`](.spike/phase2/REPORT-W3.md), [`REPORT-W3a.md`](.spike/phase2/REPORT-W3a.md), [`FIXES.md`](.spike/phase2/FIXES.md).
+- Version vendored: Gateway API CRD **v1.6.1** (thay v1.7.0 của plan, lý do ở mục 3.6), MetalLB v0.16.1, ingress-nginx controller-v1.14.2 (bản kind), Envoy Gateway v1.10.1, Envoy proxy distroless-v1.40.2, `registry:3.1.3` (pin digest index đa kiến trúc).
+- Registry mirror: 3 instance `registry:3.1.3` (docker.io, registry.k8s.io, quay.io) dùng chung volume cache. containerd đọc `hosts.toml` qua `config_path`, không cần restart containerd. Cache sau lần cold khoảng 655 MB.
+- Thời gian cka-c1 (1 control plane + 2 worker), tổng các pha addon: cold **260 s**, warm (cache còn, có Internet) **155 s**. Khi chặn Internet, warm là 276 s vì mirror chờ timeout 15 s cho mỗi tag.
+- RAM đỉnh của dind (giới hạn 6 GiB): cold **4,33 GiB** (cả phiên, gồm workload mẫu), warm **3,2 GiB** (tới hết Gateway). Ước lượng cả profile 3 cluster khoảng 6,4 GiB, vượt 6 GiB; chưa đo, cần giới hạn ≥ 8 GiB để kiểm chứng.
+- Ma trận HTTP (Ingress, Gateway, LoadBalancer MetalLB): trả 200 đúng backend theo path từ pod trong cluster, container trong network `kind` và shell dind. Từ `ckx-p2-client` (ngoài network `kind`) đều timeout. Validation phải curl từ trong cluster, `ckx-node` hoặc `docker exec`.
+- kubectl từ client dùng được qua `ckx-p2-dind:6443`. certSAN chỉ chấp nhận tên đã khai báo (`k8s-api-server`, `ckx-p2-dind`), IP khác bị từ chối.
+- PVC resize trên StorageClass `standard` (local-path): API chỉ chấp nhận khi `allowVolumeExpansion: true` (mặc định `false` bị Forbidden). Sau khi bật, `spec` đổi nhưng `status.capacity` và PV vẫn 1Gi, không có controller resize. Vì vậy câu 17 chỉ chấm mức API.
+- Sửa lỗi: `install-ingress-nginx.sh` chạy lại làm roll controller và Service nháy sang LoadBalancer, do `nodeSelector` là map atomic. Đã sửa bằng cách lọc bản apply bằng awk và bỏ hai lệnh `patch`. Chạy lần hai còn 1 s, không đổi trạng thái.
+- Phát hiện mở: cache thiếu 4 blob layer của image Envoy proxy, nên khi offline Gateway không `Programmed`. Đã thử prefetch qua mirror và Gateway chạy được khi chặn Internet, bước prefetch được đưa vào entrypoint ở bước tích hợp (`registry-mirror/prefetch-images.sh`).
+- Chưa kiểm chứng: MetalLB khi nhiều cluster dùng chung network `kind` (mới thử một cluster); timeout riêng của ingress-nginx và Gateway; `warmUpTimeInSeconds`: ước lượng 360 s (warm) và 600 s (cold) từ một cluster nhân hệ số, chưa đo profile 3 cluster, nên giữ 420 cho đến khi đo.
+
 ### Phase 3 — Đề `cka-005`: CKA Mock Exam 1 (multi-cluster, 120 phút, đạt 66%)
 
 17 câu, tỉ trọng điểm bám theo domain:
@@ -253,11 +268,21 @@ Thông tin giao diện khác đã được xác nhận:
 | 14 | c1 | Networking | Ingress (ingress-nginx) + Service NodePort | curl theo host/path |
 | 15 | c1 | Networking | CoreDNS: forward/stub domain, phân giải tên service/pod | nslookup từ pod |
 | 16 | c1 | Workloads | Rolling update/rollback + HPA (autoscaling/v2) | Revision, image, cấu hình HPA |
-| 17 | c1 | Workloads + Storage | Node affinity/taint-toleration + ConfigMap/Secret; StorageClass (WaitForFirstConsumer, Retain), PVC bound, resize PVC sau khi đã bound | Vị trí pod, mount; resize PVC chỉ chấm mức API: PVC đã Bound, StorageClass có `allowVolumeExpansion: true`, `spec.resources.requests.storage` đúng giá trị. Chỉ cân nhắc CSI hostpath nếu thử nghiệm Phase 2 cho thấy cần. |
+| 17 | c1 | Workloads + Storage | Node affinity/taint-toleration + ConfigMap/Secret; StorageClass (WaitForFirstConsumer, Retain), PVC bound, resize PVC sau khi đã bound | Vị trí pod, mount; resize PVC chỉ chấm mức API: PVC đã Bound, StorageClass có `allowVolumeExpansion: true`, `spec.resources.requests.storage` đúng giá trị. `standard` (`rancher.io/local-path`) **không** resize thật: `status.capacity` và PV vẫn 1Gi, ổ không đổi kích thước (đo ở Phase 2, nguồn: `.spike/phase2/REPORT-W3.md` mục 5). |
 
 *(Tuỳ chọn mở rộng: kubeadm upgrade control plane lên minor kế tiếp. Cần preload binary kubeadm/kubelet của version mới vào node; để sang Mock Exam 2.)*
 
 Kèm theo: `answers.md` có lời giải từng bước (đúng như cách làm trong đề thật, có `ssh`, `sudo -i`).
+
+### Kết quả Phase 3
+**ĐÃ VIẾT, CHƯA CHẠY TRÊN CLUSTER.** Mọi kiểm chứng là tĩnh hoặc chạy một phần cục bộ. Chi tiết: [`REPORT-w1.md`](.spike/phase3/REPORT-w1.md), [`REPORT-w2.md`](.spike/phase3/REPORT-w2.md), [`REPORT-w3.md`](.spike/phase3/REPORT-w3.md), [`REPORT-w4.md`](.spike/phase3/REPORT-w4.md), [`REPORT-fixA.md`](.spike/phase3/REPORT-fixA.md), [`REPORT-fixB.md`](.spike/phase3/REPORT-fixB.md).
+- `facilitator/assets/exams/cka/005/` có đủ 17 câu, tổng **100 điểm** (`assessment.json`, `answers.md`, `config.json`, `scripts/setup`, `scripts/validation`, `scripts/charts`, `scripts/crds`).
+- Phân công theo worker: W1 câu 1, 2, 3, 7, 11 (26 điểm); W2 câu 4, 5, 6, 15 (20 điểm); W3 câu 8, 9, 10, 16 (22 điểm); W4 câu 12, 13, 14, 17 (32 điểm).
+- Sửa lần 1 (fixA): Q4 thêm Deployment `cache-filler` giữ 512Mi trên `cka-c1-worker` để tạo chênh lệch MEMORY%. Q5 bỏ `rollout status` 150 s; validation chờ tối đa 35 s rồi đo lại 20 s để không chờ backoff.
+- Sửa lần 2 (fixB): bỏ `status.phase` khỏi bước xác nhận "Running" của 12 file validation, thay bằng condition `Ready` hoặc `kubectl wait`. Ngoại lệ có chủ đích: Q6 và Q15 (chờ `Succeeded`/`Failed`), Q17 (PVC `Bound`).
+- Các worker đã tự sửa lỗi cục bộ: BOM và quyền thực thi, `patch --type=merge` trên mảng `containers`, lệnh `kubectl delete` sai cú pháp, Q7 kiểm thêm `mountPath`, Q9 đổi `commonLabels` sang `labels`, tên node và machineHostname đúng theo hợp đồng.
+- Kiểm chứng tĩnh: `bash -n` và ShellCheck đạt 0 cảnh báo cho W1–W4; JSON hợp lệ; `helm lint` và `kubectl kustomize` đạt cho Q9; `curl` và `nslookup` mô phỏng cho Q6, Q15. fixA và fixB chưa chạy ShellCheck.
+- Chưa chạy trên cluster (sẽ chạy ở bước tích hợp): rủi ro cao nhất là Q3 (controller-manager có thể không crash khi thiếu `--root-ca-file`, nên validation có thể không fail), Q2 (scheduler crash với kubeconfig sai), Q7 (lệnh `etcdutl snapshot restore`), Q11 (IPPool và Calico), Q12 (NetworkPolicy enforcement), Q13 (Gateway address từ MetalLB), Q17 (PVC `Bound` khi `WaitForFirstConsumer`).
 
 ### Phase 4 — Xử lý cka-003 / cka-004 (quyết định theo từng đề)
 - Engine chọn theo từng đề: câu nào cần node/control plane/etcd/CNI thật thì chuyển sang KIND (gộp vào cka-005 hoặc Mock Exam 2); phần còn lại giữ trên k3d.
@@ -271,6 +296,19 @@ Kèm theo: `answers.md` có lời giải từng bước (đúng như cách làm 
   - Các validation chỉ grep chuỗi.
 - Đổi tên đề cho đúng bản chất (ví dụ "CKA Practice – Objects & Config"). Troubleshooting thật thì làm ở cka-005.
 - Xoá các file `assets.tar.gz` bị commit nhầm (entrypoint sẽ tự sinh lại).
+
+### Kết quả Phase 4
+**ĐÃ RÀ VÀ SỬA, CHƯA CHẠY TRÊN k3d.** Cả hai đề giữ engine `k3d`. Kiểm chứng chỉ là tĩnh và suy luận. Báo cáo nằm ngoài repo: `%LOCALAPPDATA%\Temp\phase4\report-003.md`, `report-003-r2.md`, `report-004.md`, `report-004-r2.md`.
+- `cka-003` (20 câu, tổng 100): bỏ Q7 etcd (k3s dùng SQLite; etcd đã nằm ở cka-005 Q7). Thay bằng câu `cfg-app`: sửa key ConfigMap sai và tạo Secret `app-secret` (`API_TOKEN`), chấm bằng HTTP thật từ pod tạm qua ClusterIP, trọng số 6. Không còn câu nhóm (c).
+- `cka-003` Q15: chuyển sang pod `dnsPolicy: None` trỏ tới ClusterIP của `kube-dns`, không sửa `kube-system/coredns`. Q3, Q5, Q13 giảm còn 2 điểm mỗi câu để giữ tổng 100.
+- `cka-003` sửa lỗi validator: Q4 parse đơn vị CPU/memory và chấp nhận `>=`; Q10 dùng ClusterRole `sa-node-viewer` riêng để không xung đột với Q9; Q11 và Q19 có đoạn kiểm tra nằm sau `exit 0` nên không bao giờ chạy; Q12 có `app1-ok`/`app2-ok` vì nginx trả 404 khi không có path; Q20 `answers.md` thiếu bước bật `allowVolumeExpansion`.
+- `cka-004` (20 câu, tổng 100): không có câu nhóm (c). Q17 đổi từ scale CoreDNS về 0 sang StatefulSet `web` và Service headless `web-headless` trong `dns-local-ns`, không đụng `kube-system`.
+- `cka-004` Q13: image đổi thành `registry.k8s.io/kubectl:v1.31.14` (thay `bitnami/kubectl:latest`), chạy `kubectl proxy`. Q6: kiểm CN/SAN `secure.exam.local` của chứng chỉ và HTTPS qua Traefik (setup thêm SAN).
+- `cka-004` sửa lỗi: Q18 egress dùng busybox lắng nghe 80 và 8080, `targetPort: 8080` (NetworkPolicy đánh giá sau DNAT); Q20 thêm `podAffinity` để writer và reader cùng node với `hostPath`; Q16 chọn worker động thay vì hardcode `k3d-cluster-agent-0`.
+- Cả hai đề: validator xác nhận pod dùng condition `Ready` thay vì `status.phase == Running`.
+- Kiểm chứng tĩnh: `cka-003` có 62 script, `bash -n` và ShellCheck `-S warning` đều 0 lỗi, 42/42 validator khớp, không CR/BOM. `cka-004` có 63 script, `bash -n` và ShellCheck đều 0 lỗi, 20 câu tổng 100 khớp `config.json`.
+- Cần chạy thật trên k3d: với mỗi câu, setup → chấm (phải FAIL) → làm theo `answers.md` → chấm (phải PASS). Q15 cka-003 vẫn phụ thuộc CoreDNS, nên nếu Q5 chưa sửa thì Q15 có thể FAIL.
+- Việc còn lại trước khi phát hành: đổi tên validator không khớp nội dung (`cka-003`: `q7_s1_validate_etcdctl_exists.sh`, `q7_s2_validate_snapshot_file.sh`, `q15_s1_validate_coredns_configmap.sh`; `cka-004`: `q17_s1_validate_coredns_replicas.sh`, `q17_s2_validate_coredns_pods.sh`); xoá `assets.tar.gz` cũ của cả hai đề (facilitator tự tạo lại khi khởi động); cập nhật mô tả `cka-003` trong `labs.json` (còn ghi Q7 chỉ chạy trên KIND); xác minh image k3s mặc định của k3d v5.8.3 (hiện mới là suy luận).
 
 ### Phase 5 — Tài liệu
 - Cập nhật `docs/how-to-add-new-labs.md`: engine, `clusters`, `context`, `ckx-node`, quy ước viết script (mục 3.4).
