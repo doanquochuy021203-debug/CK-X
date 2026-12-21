@@ -111,7 +111,7 @@ RUN chmod +x /usr/local/bin/ckx-node && mkdir -p /home/candidate/.ssh && printf 
   '  RequestTTY yes' \
   '  RemoteCommand CKX_HOST=%n KUBECONFIG=/home/candidate/.kube/%n.kubeconfig exec bash -l' \
   '' \
-  'Host cka-*-control-plane cka-*-worker*' \
+  'Host cka-*-control-plane* cka-*-worker*' \
   '  HostName k8s-api-server' \
   '  RequestTTY yes' \
   '  RemoteCommand docker exec -it %n bash -l' > /home/candidate/.ssh/config && chown -R candidate: /home/candidate/.ssh && chmod 700 /home/candidate/.ssh && chmod 600 /home/candidate/.ssh/config
