@@ -1,0 +1,9 @@
+replicaCount: 1
+image:
+  repository: nginx
+  tag: "1.27"
+  pullPolicy: IfNotPresent
+# Log level of the operator: debug, info, warn or error.
+logLevel: info
+# Namespace watched by the operator (used from chart version 0.2.0; empty = none).
+watchNamespace: ""

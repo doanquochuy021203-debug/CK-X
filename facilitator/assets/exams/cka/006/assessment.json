@@ -1,0 +1,634 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "default",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Solve this question on cluster cka-c2 (ssh cka-c2-worker).\nThe node cka-c2-worker is NotReady. Use the logs on the node to find out why kubelet cannot run, and fix the cause on the node. kubelet must be active and enabled, and cka-c2-worker must be Ready and able to run Pods.\nChange only the setting that causes the failure: do not change any other kubelet configuration setting and do not add kubelet command-line flags.",
+      "concepts": [
+        "TS-1",
+        "CA-7",
+        "node troubleshooting",
+        "kubelet",
+        "container runtime (CRI)",
+        "journalctl"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "kubelet uses the containerd CRI socket again and no other kubelet setting changed",
+          "verificationScriptFile": "q1_s1_runtime_endpoint.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "kubelet is active (stable) and enabled",
+          "verificationScriptFile": "q1_s2_kubelet_active_enabled.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Node stays Ready for 30 s and runs a Pod pinned to it",
+          "verificationScriptFile": "q1_s3_node_ready_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "default",
+      "machineHostname": "cka-c3",
+      "context": "cka-c3",
+      "question": "Solve this question on cluster cka-c3 (ssh cka-c3-control-plane).\nkubectl commands against cluster cka-c3 fail. Find out why the kube-apiserver static Pod on cka-c3-control-plane does not work and restore it by fixing its configuration. Do not modify etcd or the etcd static Pod manifest.\nWhen the API server works again, create ConfigMap api-restored in namespace default with data status=ok. The kube-apiserver Pod must stay Ready.",
+      "concepts": [
+        "TS-2",
+        "control plane troubleshooting",
+        "kube-apiserver",
+        "static Pods",
+        "etcd client port",
+        "crictl"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "kube-apiserver uses the etcd client port 2379",
+          "verificationScriptFile": "q2_s1_etcd_servers_flag.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "API server answers /readyz and its Pod stays Ready for 30 s",
+          "verificationScriptFile": "q2_s2_apiserver_ready.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "ConfigMap api-restored has status=ok",
+          "verificationScriptFile": "q2_s3_configmap_restored.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "metrics-a",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Several pods labelled team=analytics run in different namespaces of the cluster, and each of them has more than one container. Use the resource metrics of the cluster to answer:\n(a) Which single container, across all pods labelled team=analytics in all namespaces, uses the most memory? Write it to /home/candidate/exam/3/top-memory.txt in the format <namespace>/<pod>/<container>.\n(b) Which pod labelled team=analytics, in any namespace, uses the most CPU in total? Write it to /home/candidate/exam/3/top-cpu.txt in the format <namespace>/<pod>.\nWrite one line per file and nothing else. Do not delete, restart or modify any pod.",
+      "concepts": [
+        "TS-3",
+        "kubectl top",
+        "metrics-server",
+        "container-level metrics",
+        "label selectors across namespaces"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "top-memory.txt names the container that is currently the highest memory consumer of all team=analytics pods",
+          "verificationScriptFile": "q3_s1_top_memory_container.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "top-cpu.txt names the team=analytics pod that currently uses the most CPU",
+          "verificationScriptFile": "q3_s2_top_cpu_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "logging-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The Deployment ledger-app in namespace logging-lab writes its log only to the file /var/log/app/app.log on the emptyDir volume logs, so kubectl logs shows nothing for its container app.\n(a) Add a native sidecar container (an init container that keeps running for the whole life of the Pod) named log-shipper with image busybox:1.36 to the Deployment. It must mount the existing volume logs and continuously stream /var/log/app/app.log to its standard output. Do not change the container app in any way, and keep app as the only regular container of the Pod.\n(b) After the new Pod is Ready, take every line that contains ERROR from the output of the log-shipper container and write them to /home/candidate/exam/4/errors.txt (at least 3 lines, each line unchanged, one per line).",
+      "concepts": [
+        "TS-4",
+        "WL-4",
+        "native sidecar containers",
+        "initContainers restartPolicy Always",
+        "kubectl logs -c",
+        "emptyDir shared volume"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ledger-app has init container log-shipper (busybox:1.36, restartPolicy Always, mounts logs) and the app container is unchanged",
+          "verificationScriptFile": "q4_s1_native_sidecar_spec.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "A Ready ledger-app Pod with log-shipper streams new log lines to stdout",
+          "verificationScriptFile": "q4_s2_sidecar_streams_logs.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "errors.txt has at least 3 lines, every line contains ERROR and is a line of the current app log",
+          "verificationScriptFile": "q4_s3_errors_file.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "dns-lab",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Solve this question on cluster cka-c2 (ssh cka-c2).\nPods in cluster cka-c2 cannot resolve DNS names: the Deployment dns-client in namespace dns-lab logs lookup errors. Restore cluster DNS:\n- the Deployment coredns in namespace kube-system runs 2 Ready replicas;\n- the Service kube-dns in namespace kube-system works again. Fix the existing Service in place: do not delete or recreate it;\n- Pods resolve kubernetes.default.svc.cluster.local and web.dns-lab.svc.cluster.local.",
+      "concepts": [
+        "TS-5",
+        "SN-6",
+        "CoreDNS",
+        "Service selectors",
+        "EndpointSlices",
+        "DNS troubleshooting"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployment coredns has 2 Ready replicas",
+          "verificationScriptFile": "q5_s1_coredns_replicas.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Original Service kube-dns selects the CoreDNS Pods and has 2 ready endpoints on port 53",
+          "verificationScriptFile": "q5_s2_kube_dns_service.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "A Pod resolves kubernetes.default and web.dns-lab Service names",
+          "verificationScriptFile": "q5_s3_pod_resolves.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "default",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Solve this question on cluster cka-c2 (ssh cka-c2-control-plane, ssh cka-c2-worker2).\nThe node cka-c2-worker2 was reset and removed from cluster cka-c2. Join it again as a worker node:\n1. On cka-c2-worker2, set the kernel parameters net.ipv4.ip_forward=1 and net.bridge.bridge-nf-call-iptables=1. Persist both in /etc/sysctl.d/k8s.conf and apply them immediately, without a reboot.\n2. On cka-c2-control-plane, create a new bootstrap token with a TTL of 2h and get the join command that uses it.\n3. Join cka-c2-worker2 to cka-c2 as a worker node with that token. The node must be Ready and able to run Pods.\nThe preflight checks print [WARNING Swap] on this node; this warning can be ignored. No preflight error needs to be skipped.",
+      "concepts": [
+        "CA-2",
+        "CA-3",
+        "kubeadm join",
+        "bootstrap tokens",
+        "sysctl",
+        "node preparation"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ip_forward and bridge-nf-call-iptables are 1 and persisted in /etc/sysctl.d/k8s.conf",
+          "verificationScriptFile": "q6_s1_sysctl_persisted.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "A bootstrap token with TTL 2h was created after setup",
+          "verificationScriptFile": "q6_s2_bootstrap_token.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "cka-c2-worker2 rejoined as a Ready v1.37.0 worker and runs a Pod",
+          "verificationScriptFile": "q6_s3_worker2_joined.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "dev-team",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). A new developer, user anna (group dev), needs read access to pods in namespace dev-team. Her private key and certificate signing request are in /home/candidate/exam/7/anna.key and /home/candidate/exam/7/anna.csr (CN=anna, O=dev); do not replace them.\n(a) Create a Kubernetes CertificateSigningRequest named anna from anna.csr with signer kubernetes.io/kube-apiserver-client, usage client auth and expirationSeconds 86400. Approve it and save the issued certificate in PEM format to /home/candidate/exam/7/anna.crt.\n(b) In namespace dev-team create a Role pod-reader that allows get, list and watch on pods and get on pods/log, and bind it to the user anna with a RoleBinding. Grant anna nothing else.\n(c) Create the kubeconfig file /home/candidate/exam/7/anna.kubeconfig with one cluster (server https://k8s-api-server:6443), one user that authenticates with anna's certificate and key embedded in the file (not referenced by path), and one context named anna@cka-c1 that is the current context of the file. kubectl --kubeconfig /home/candidate/exam/7/anna.kubeconfig -n dev-team get pods must work.",
+      "concepts": [
+        "CA-1",
+        "CertificateSigningRequest",
+        "X.509 client certificates",
+        "RBAC Role and RoleBinding",
+        "kubeconfig"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "anna.crt is a cluster-signed client certificate for CN=anna/O=dev valid for 24h, issued from the approved CSR anna (kube-apiserver-client signer)",
+          "verificationScriptFile": "q7_s1_csr_approved_cert.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "anna.kubeconfig (context anna@cka-c1, embedded credentials) authenticates as anna and lists pods in dev-team",
+          "verificationScriptFile": "q7_s2_kubeconfig_auth.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "anna can read pods and pod logs in dev-team but cannot delete pods, list secrets or list pods in default",
+          "verificationScriptFile": "q7_s3_rbac_scope.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "operators",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The Helm release widgets in namespace operators runs chart widget-operator version 0.1.0. Both chart versions are available offline in /home/candidate/exam/8/ (widget-operator-0.1.0.tgz and widget-operator-0.2.0.tgz).\n(a) Upgrade the existing release widgets to chart version 0.2.0. Keep every value that the release currently uses and additionally set watchNamespace=apps. Do not uninstall or reinstall the release. The operator Deployment must be Ready after the upgrade.\n(b) Make sure the CustomResourceDefinition shipped with chart version 0.2.0 exists on the cluster, unchanged.\n(c) In the existing namespace apps, create a Gadget named g1 with spec.size 2.",
+      "concepts": [
+        "CA-6",
+        "CA-8",
+        "helm upgrade",
+        "helm values",
+        "Helm crds directory",
+        "CustomResourceDefinitions",
+        "custom resources"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Release widgets was upgraded in place (revision >= 2) to widget-operator-0.2.0 with logLevel=debug and watchNamespace=apps, and the operator is Ready",
+          "verificationScriptFile": "q8_s1_release_upgraded.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "CRD gadgets.ops.ckx.io from the chart is installed, Established and labelled app.kubernetes.io/part-of=widget-operator",
+          "verificationScriptFile": "q8_s2_crd_established.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Gadget g1 exists in namespace apps with spec.size 2",
+          "verificationScriptFile": "q8_s3_gadget_g1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "payments",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The node cka-c1-worker2 must go into maintenance. Drain it: evict every pod that is not managed by a DaemonSet, and leave the node unschedulable when you are done.\nThe Deployment payments in namespace payments is protected by the PodDisruptionBudget payments-pdb. Do not delete, recreate or modify payments-pdb, and do not bypass it: at least 2 payments pods must be available at all times. When you are done, at least 2 Ready payments pods must run on nodes other than cka-c1-worker2.",
+      "concepts": [
+        "CA-4",
+        "WL-4",
+        "kubectl drain",
+        "cordon",
+        "PodDisruptionBudget",
+        "taints and tolerations",
+        "node maintenance"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "cka-c1-worker2 is unschedulable and runs no pods except DaemonSet pods",
+          "verificationScriptFile": "q9_s1_worker2_drained.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "payments-pdb is the original object with unchanged spec, and at least 2 payments pods are Ready on other nodes",
+          "verificationScriptFile": "q9_s2_pdb_kept_payments_available.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "With worker2 drained, payments-pdb reports at least 2 healthy pods",
+          "verificationScriptFile": "q9_s3_pdb_healthy.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "kube-system",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Solve this question on cluster cka-c2 (ssh cka-c2-control-plane).\nPrepare cluster cka-c2 for adding another control-plane node:\n1. Upload the control plane certificates to the cluster (Secret kubeadm-certs in namespace kube-system), encrypted with a newly generated certificate key.\n2. Write the complete kubeadm join command for a new control-plane node to /home/candidate/exam/10/cp-join.sh on the jumphost (not on the node). It must join cka-c2-control-plane:6443 and contain a valid bootstrap token, the discovery CA certificate hash of cluster cka-c2, the control-plane flag and the certificate key from step 1.\nDo not run the join command.",
+      "concepts": [
+        "CA-5",
+        "CA-3",
+        "kubeadm upload-certs",
+        "certificate key",
+        "control-plane join",
+        "bootstrap tokens"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Secret kubeadm-certs was uploaded after setup",
+          "verificationScriptFile": "q10_s1_certs_uploaded.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "cp-join.sh has the endpoint, an existing token, the correct CA hash, --control-plane and a certificate key",
+          "verificationScriptFile": "q10_s2_join_command.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "The certificate key decrypts kubeadm-certs",
+          "verificationScriptFile": "q10_s3_certificate_key.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "canary-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Namespace canary-lab contains the Services shop-v1 and shop-v2 (port 80; their pages return v1 and v2) and the Gateway shop-gw (GatewayClass envoy, HTTP listener named http on port 80).\n\nCreate an HTTPRoute named shop-route in namespace canary-lab that is attached to Gateway shop-gw and only serves the hostname shop.ckx.local:\n- every request that carries the header x-canary with the exact value true must go to Service shop-v2 on port 80;\n- all other requests must be split by weight: 80 to Service shop-v1 on port 80 and 20 to Service shop-v2 on port 80.\n\nRequests for any other hostname must not be routed by shop-route (the Gateway must answer them with 404). Do not modify Gateway shop-gw, the Services or the Deployments.",
+      "concepts": [
+        "SN-4",
+        "Gateway API",
+        "HTTPRoute",
+        "header matching",
+        "weighted backendRefs",
+        "canary release"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "HTTPRoute shop-route is Accepted and ResolvedRefs on Gateway shop-gw",
+          "verificationScriptFile": "q11_s1_route_accepted.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "10/10 requests with header x-canary: true reach shop-v2",
+          "verificationScriptFile": "q11_s2_header_canary.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Weights 80/20 in the spec, 40 requests without the header split within tolerance, other hostnames get 404",
+          "verificationScriptFile": "q11_s3_weighted_split.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "lb-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). Pod legacy-backend in namespace legacy-host serves HTTP on TCP port 8080 and answers legacy. Its pod IP is written in /home/candidate/exam/12/backend-ip.txt. Namespace lb-lab contains Deployment storefront (nginx:1.27, container port 80).\n\n(a) In namespace lb-lab, create Service legacy-api (type ClusterIP, port 80) that has no pod selector, and create an EndpointSlice named legacy-api-1 for it that sends the traffic to the IP from backend-ip.txt on port 8080, so that http://legacy-api.lb-lab.svc.cluster.local/ answers legacy from inside the cluster. Do not modify Pod legacy-backend.\n\n(b) In namespace lb-lab, expose Deployment storefront with Service storefront-lb of type LoadBalancer on port 80 (target port 80). Write the external IP assigned to storefront-lb, and only that IP, to /home/candidate/exam/12/lb-ip.txt.",
+      "concepts": [
+        "SN-3",
+        "Services",
+        "Service without selector",
+        "EndpointSlice",
+        "LoadBalancer",
+        "MetalLB"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "legacy-api has no selector, EndpointSlice legacy-api-1 points to the backend IP on port 8080, and the Service answers legacy",
+          "verificationScriptFile": "q12_s1_selectorless_service.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "storefront-lb is a LoadBalancer with a MetalLB IP that matches lb-ip.txt and answers HTTP 200",
+          "verificationScriptFile": "q12_s2_loadbalancer_ip.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "secure-app",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The following workloads exist, and no NetworkPolicy exists yet:\n- namespace secure-app: pods labeled app=api (nginx, port 80) behind Service api;\n- namespace db: pods labeled app=postgres listening on TCP 5432 and TCP 8080, behind Service postgres;\n- namespace web-ext: pods labeled app=web (nginx, port 80) behind Service web.\n\nCreate a NetworkPolicy named api-egress in namespace secure-app that selects the pods labeled app=api and restricts only their egress traffic:\n- allow egress to pods labeled app=postgres in namespace db on TCP port 5432 only;\n- allow DNS to the kube-dns pods in namespace kube-system on UDP and TCP port 53;\n- deny all other egress from these pods (for example to web-ext, or to db on port 8080).\n\nIngress to the app=api pods must not be affected: pods in web-ext must still reach Service api on port 80. Do not modify the existing Deployments, Services or namespaces.",
+      "concepts": [
+        "SN-2",
+        "SN-1",
+        "NetworkPolicy",
+        "egress",
+        "namespaceSelector",
+        "DNS egress",
+        "pod-to-pod connectivity"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Policy api-egress exists; an app=api pod reaches db on TCP 5432 by name and resolves DNS",
+          "verificationScriptFile": "q13_s1_allowed_db_dns.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Policy api-egress exists and egress from an app=api pod to web-ext port 80 is blocked",
+          "verificationScriptFile": "q13_s2_block_web_ext.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Egress from an app=api pod to db port 8080 is blocked and ingress from web-ext to api still works",
+          "verificationScriptFile": "q13_s3_block_db_admin_keep_ingress.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "config-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The Deployment profile in namespace config-lab (3 replicas, container nginx) has a rollout history in which every revision has a change-cause. The latest release is broken.\n\n1. Roll the Deployment back to the revision whose change-cause is v2 stable.\n2. Create a ConfigMap named profile-config in namespace config-lab from the file /home/candidate/exam/14/app.properties, with the key app.properties. Create a Secret named profile-db in namespace config-lab with the key DB_PASSWORD and the value S3cr3t!\n3. Update the Deployment: mount the ConfigMap profile-config read-only at /etc/profile-config (the file must be available as /etc/profile-config/app.properties), and expose the Secret key DB_PASSWORD as the environment variable DB_PASSWORD by referencing the Secret key (do not put the value in the Pod spec). Do not add any other change.\n4. The newest revision of the Deployment must have the change-cause v5 config, the Deployment annotation kubernetes.io/change-cause must be v5 config, and the rollout must be complete with 3 Ready replicas.",
+      "concepts": [
+        "WL-1",
+        "WL-2",
+        "rollout history",
+        "rollout undo to a revision",
+        "change-cause",
+        "ConfigMap from file",
+        "Secret secretKeyRef",
+        "read-only volume mount"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployment profile runs the v2 stable template (nginx:1.27, no DEBUG env) and the rollout is complete with 3 replicas",
+          "verificationScriptFile": "q14_s1_rollback_v2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "In a Ready Pod, /etc/profile-config/app.properties matches the file (read-only ConfigMap mount) and DB_PASSWORD comes from Secret profile-db via secretKeyRef",
+          "verificationScriptFile": "q14_s2_config_secret.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "3",
+          "description": "Deployment change-cause is v5 config and it is the change-cause of the newest revision in rollout history",
+          "verificationScriptFile": "q14_s3_change_cause.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "ha-app",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The Pods of the Deployment ledger in namespace ha-app (2 replicas, container ledger) keep restarting. The application needs about 30 seconds before it answers HTTP on port 8080 at /healthz.\n\n1. Add a startupProbe to container ledger: httpGet path /healthz port 8080, periodSeconds 5, failureThreshold 12. Keep the existing livenessProbe unchanged (httpGet /healthz port 8080, initialDelaySeconds 5, failureThreshold 2). Add a readinessProbe: httpGet path /healthz port 8080.\n2. Create a PriorityClass named ledger-critical with value 100000 and preemptionPolicy PreemptLowerPriority. It must not be the global default. Make the ledger Pods use it.\n3. Set the resources of container ledger: requests cpu 50m and memory 32Mi, limit memory 64Mi.\n\nAt the end both ledger Pods must be Ready and must not restart any more.",
+      "concepts": [
+        "WL-4",
+        "WL-5",
+        "startupProbe",
+        "livenessProbe",
+        "readinessProbe",
+        "PriorityClass",
+        "resource requests and limits"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Container ledger has the requested startupProbe and readinessProbe and the original livenessProbe",
+          "verificationScriptFile": "q15_s1_probes.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "PriorityClass ledger-critical is 100000, PreemptLowerPriority, not global default, and the ledger Pods have priority 100000",
+          "verificationScriptFile": "q15_s2_priorityclass.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Resources are set, and 2 ledger Pods are Ready with no restart during 40 seconds",
+          "verificationScriptFile": "q15_s3_stable_ready.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "namespace": "storage-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1). The PersistentVolume archive-pv (StorageClass manual, reclaim policy Retain) still holds the data of a PersistentVolumeClaim that was deleted.\n\n1. In namespace storage-lab, create a PersistentVolumeClaim named archive-claim with storageClassName manual, access mode ReadWriteOnce and a request of 1Gi, and make it bind to archive-pv.\n2. Create a Pod named archive-reader in namespace storage-lab, image busybox:1.36, command sleep 86400, that mounts archive-claim at /archive. The existing file /archive/report.txt must be readable in the Pod.\n\nDo not delete or recreate archive-pv, do not change its reclaim policy, and keep its data.",
+      "concepts": [
+        "STO-3",
+        "STO-2",
+        "PersistentVolume Released phase",
+        "claimRef",
+        "Retain reclaim policy",
+        "static binding",
+        "local volume"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "PVC archive-claim (manual, RWO, 1Gi) is Bound to the original archive-pv (same uid) and the PV still uses Retain",
+          "verificationScriptFile": "q16_s1_pvc_bound_same_pv.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Pod archive-reader is Ready, mounts archive-claim at /archive and reads the original report.txt",
+          "verificationScriptFile": "q16_s2_reader_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "namespace": "sc-lab",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Solve this question on cluster cka-c1 (ssh cka-c1).\n\n1. Create a StorageClass named local-fast with provisioner rancher.io/local-path, volumeBindingMode WaitForFirstConsumer, reclaimPolicy Delete and allowVolumeExpansion true. Make local-fast the default StorageClass of the cluster; it must be the only default StorageClass.\n2. In namespace sc-lab, create a PersistentVolumeClaim named scratch with access mode ReadWriteOnce and a request of 64Mi. Do not set storageClassName in the claim: it must get local-fast from the default.\n3. Create a Pod named scratch-user in namespace sc-lab, image busybox:1.36, command sleep 86400, that mounts the claim scratch at /scratch. The Pod must be Ready and the claim Bound.",
+      "concepts": [
+        "STO-1",
+        "StorageClass",
+        "default StorageClass",
+        "WaitForFirstConsumer",
+        "dynamic provisioning",
+        "PersistentVolumeClaim"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "StorageClass local-fast has the requested provisioner, binding mode, reclaim policy and expansion, and is the only default StorageClass",
+          "verificationScriptFile": "q17_s1_default_sc.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "PVC scratch (RWO, 64Mi) has storageClassName local-fast and is Bound",
+          "verificationScriptFile": "q17_s2_scratch_pvc.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Pod scratch-user is Ready and mounts PVC scratch at /scratch",
+          "verificationScriptFile": "q17_s3_scratch_pod.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    }
+  ]
+}

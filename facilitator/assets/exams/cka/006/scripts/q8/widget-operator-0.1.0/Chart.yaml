@@ -1,0 +1,6 @@
+apiVersion: v2
+name: widget-operator
+description: Practice "operator" (an nginx Deployment) for the CK-X Helm upgrade task
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
