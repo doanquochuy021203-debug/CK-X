@@ -1,0 +1,4 @@
+URL: https://raw.githubusercontent.com/metallb/metallb/v0.16.1/config/manifests/metallb-native.yaml
+Downloaded: 2026-12-21
+SHA256: bf25feebb7582ca7df845efd52ffbc2960d6cbf4cfc972f47fded9f788b67f0b
+No GitHub Release object for v0.16.1; annotated tag v0.16.1 -> commit 791dfcc63ced7a6b3e869131eae75e645150fff0 dated 2026-05-27T20:49:41Z.

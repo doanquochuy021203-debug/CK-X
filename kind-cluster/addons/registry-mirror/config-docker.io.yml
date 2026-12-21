@@ -1,0 +1,11 @@
+version: 0.1
+storage:
+  filesystem:
+    rootdirectory: /var/lib/registry/docker.io
+http:
+  addr: :5000
+delete:
+  enabled: false
+proxy:
+  remoteurl: https://registry-1.docker.io
+  ttl: 0

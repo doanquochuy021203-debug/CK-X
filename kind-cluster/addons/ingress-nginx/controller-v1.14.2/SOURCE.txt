@@ -1,0 +1,3 @@
+URL: https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.14.2/deploy/static/provider/kind/deploy.yaml
+Downloaded: 2026-12-21
+SHA256: c7bd0f7d44ab4beea689d09eed92f93804814c4533b513731130f67226ebaec9

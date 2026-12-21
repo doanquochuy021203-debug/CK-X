@@ -1,0 +1,6 @@
+install.yaml URL: https://github.com/envoyproxy/gateway/releases/download/v1.10.1/install.yaml
+install.yaml SHA256: fee298f4b50aecf1e61a356ca89df7efa12b07e897ed1e1a86f57e9fbe0ffb70
+envoy-gateway-crds.yaml URL: https://github.com/envoyproxy/gateway/releases/download/v1.10.1/envoy-gateway-crds.yaml
+envoy-gateway-crds.yaml SHA256: c312f475e7662dc8cc2c29f2d3cf23f7711bec6432e20026b7ab62d697bd8757
+Downloaded: 2026-12-21
+Released 2026-12-10. install.yaml bundles experimental Gateway API CRDs v1.6.1; install-gateway.sh drops all CustomResourceDefinition documents from it at apply time and applies standard Gateway API CRDs plus envoy-gateway-crds.yaml instead.

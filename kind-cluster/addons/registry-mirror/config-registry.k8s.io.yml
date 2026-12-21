@@ -1,0 +1,11 @@
+version: 0.1
+storage:
+  filesystem:
+    rootdirectory: /var/lib/registry/registry.k8s.io
+http:
+  addr: :5000
+delete:
+  enabled: false
+proxy:
+  remoteurl: https://registry.k8s.io
+  ttl: 0

@@ -1,0 +1,4 @@
+URL: https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.1/standard-install.yaml
+Downloaded: 2026-12-21
+SHA256: 24d931f22abd8e40c973264319ead7cfa09d0fb7716b7ab1ee2ff174cb063a73
+Pinned to v1.6.1 (published 2026-07-16) instead of v1.7.0 (published 2026-10-29): Envoy Gateway v1.10.1 compiles against and bundles Gateway API v1.6.1, and its compatibility matrix does not list v1.7.0.
