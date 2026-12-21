@@ -101,6 +101,16 @@
         "examDurationInMinutes": 120
       },
       {
+        "id": "cka-006",
+        "assetPath": "assets/exams/cka/006",
+        "name": "CKA Mock Exam 2 – Multi-cluster (KIND)",
+        "category": "CKA",
+        "description": "Full CKA mock exam on three KIND clusters: fix a kubelet runtime endpoint and a broken kube-apiserver, restore CoreDNS, prepare and join a node with kubeadm, upload control-plane certificates, drain a node behind a PodDisruptionBudget, and work with CSR-based RBAC, Helm upgrades with CRDs, native sidecars, Gateway API canary routing, selectorless Services, egress NetworkPolicy, rollbacks, probes, PriorityClass, PV reuse and default StorageClasses.",
+        "warmUpTimeInSeconds": 550,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "kind-smoke",
         "assetPath": "assets/exams/other/kind-smoke",
         "name": "KIND Multicluster Smoke Lab",
