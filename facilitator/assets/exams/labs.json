@@ -91,6 +91,16 @@
         "examDurationInMinutes": 90
       },
       {
+        "id": "cka-005",
+        "assetPath": "assets/exams/cka/005",
+        "name": "CKA Mock Exam 1 – Multi-cluster (KIND)",
+        "category": "CKA",
+        "description": "Full CKA mock exam on three KIND clusters: troubleshoot kubelet, scheduler, controller-manager and etcd restore, install a CNI, and work with RBAC, Helm, Kustomize, CRDs, NetworkPolicy, Gateway API, Ingress, CoreDNS, rollouts, HPA, scheduling and storage.",
+        "warmUpTimeInSeconds": 430,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "kind-smoke",
         "assetPath": "assets/exams/other/kind-smoke",
         "name": "KIND Multicluster Smoke Lab",
