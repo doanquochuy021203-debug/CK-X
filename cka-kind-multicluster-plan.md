@@ -1,6 +1,7 @@
 # Kế hoạch: Chuyển CK-X sang KIND multi-cluster để ôn CKA giống đề thật
 
-> **Trạng thái:** Hoàn tất (Phase 0–5 và bước tích hợp chạy thật end-to-end đã xong; chưa push)
+> **Trạng thái:** Hoàn tất (Phase 0–5 và bước tích hợp chạy thật end-to-end đã xong)
+> **Ghi chú:** các đường dẫn `.spike/...` là log và báo cáo nội bộ, không được commit vào repo.
 > **Mục tiêu:** Giữ nguyên cách chạy của CK-X (`docker compose up --build`, facilitator → jumphost → k8s-api-server),
 > nhưng cluster được tạo bằng **KIND (kubeadm thật)**, hỗ trợ **nhiều cluster trong một đề**, cho phép
 > **SSH vào node** để làm troubleshooting thật (kubelet, static pod, etcd, CNI), và tạo một bộ **Mock Exam CKA**
@@ -166,7 +167,7 @@ Nguồn pin và ghi chú: `.spike/phase0/REPORT-versions.md`. Trước khi vendo
 **Tiêu chí đạt:** cả 5 bước thành công, tạo 3 cluster trong < 6 phút, RAM nằm trong giới hạn.
 
 ### Kết quả Phase 0
-**GO — 5/5 bước đạt.** Chi tiết: [`.spike/phase0/REPORT-runtime.md`](.spike/phase0/REPORT-runtime.md).
+**GO — 5/5 bước đạt.** Chi tiết: `.spike/phase0/REPORT-runtime.md`.
 
 ### Phase 1 — Hạ tầng engine KIND
 | File | Thay đổi |
@@ -185,14 +186,14 @@ Nguồn pin và ghi chú: `.spike/phase0/REPORT-versions.md`. Trước khi vendo
 **Tiêu chí đạt:** đề smoke `other/kind-smoke` (2 cluster, 3 câu: 1 câu kubectl, 1 câu SSH vào node, 1 câu chuyển context) chạy trọn vòng start → làm bài → chấm → cleanup qua UI. Các đề cũ (ví dụ `ckad-001`, `cka-002`) vẫn chạy được trên k3d.
 
 ### Kết quả Phase 1
-**ĐẠT.** Số liệu đo thực tế trong [`.spike/phase1/REPORT-e2e.md`](.spike/phase1/REPORT-e2e.md):
+**ĐẠT.** Số liệu đo thực tế trong `.spike/phase1/REPORT-e2e.md`:
 - `other/kind-smoke` (2 cluster, 5 node): warm-up **238 s**, RAM đỉnh `kind-cluster` **4,52 GiB / 10 GiB**.
 - `cka-002` (k3d, đường cũ): READY sau **42 s**, RAM đỉnh **1,71 GiB**.
 - Chấm qua API: bài sai **0/30** (mọi verification FAIL); cùng đề, bài đúng **30/30**.
 - `npx jest`: **10/10** test pass.
 - Terminate chạy `cleanup-exam-env`: cluster kind và kubeconfig bị xoá, image `kindest/node` đã pin được giữ lại.
 
-Báo cáo chi tiết: [`REPORT-infra.md`](.spike/phase1/REPORT-infra.md), [`REPORT-app.md`](.spike/phase1/REPORT-app.md), [`REPORT-e2e.md`](.spike/phase1/REPORT-e2e.md).
+Báo cáo chi tiết: `.spike/phase1/REPORT-infra.md`, `.spike/phase1/REPORT-app.md`, `.spike/phase1/REPORT-e2e.md`.
 
 Sai lệch so với kế hoạch:
 - Kiểm tra qua facilitator API, chưa qua trình duyệt.
@@ -201,7 +202,7 @@ Sai lệch so với kế hoạch:
 - Đường kind: `env-cleanup` giữ `exit 0` gốc trước các dòng prune của dind. Nhánh "k3d không chạy" thoát sớm nên không prune.
 
 ### Hợp đồng Phase 1
-Hợp đồng mà các phase sau phụ thuộc, đối chiếu với code đã triển khai ([`contract.md`](.spike/phase1/contract.md)). Chỉ ghi nhận sai lệch, không sửa code.
+Hợp đồng mà các phase sau phụ thuộc, đối chiếu với code đã triển khai (`.spike/phase1/contract.md`). Chỉ ghi nhận sai lệch, không sửa code.
 
 | Mục | Trạng thái | Ghi chú |
 |---|---|---|
@@ -234,7 +235,7 @@ Thông tin giao diện khác đã được xác nhận:
 **Tiêu chí đạt:** Ingress, Gateway và LoadBalancer trả về HTTP 200 khi curl từ jumphost hoặc từ pod; lần warm-up thứ hai nhanh hơn rõ rệt.
 
 ### Kết quả Phase 2
-**ĐẠT MỘT PHẦN.** HTTP 200 đạt khi curl từ pod hoặc từ shell/container trong dind; chưa đạt khi curl từ client ngoài network `kind`. Chi tiết: [`REPORT-W1.md`](.spike/phase2/REPORT-W1.md), [`REPORT-W2.md`](.spike/phase2/REPORT-W2.md), [`REPORT-W3.md`](.spike/phase2/REPORT-W3.md), [`REPORT-W3a.md`](.spike/phase2/REPORT-W3a.md), [`FIXES.md`](.spike/phase2/FIXES.md).
+**ĐẠT MỘT PHẦN.** HTTP 200 đạt khi curl từ pod hoặc từ shell/container trong dind; chưa đạt khi curl từ client ngoài network `kind`. Chi tiết: `.spike/phase2/REPORT-W1.md`, `.spike/phase2/REPORT-W2.md`, `.spike/phase2/REPORT-W3.md`, `.spike/phase2/REPORT-W3a.md`, `.spike/phase2/FIXES.md`.
 - Version vendored: Gateway API CRD **v1.6.1** (thay v1.7.0 của plan, lý do ở mục 3.6), MetalLB v0.16.1, ingress-nginx controller-v1.14.2 (bản kind), Envoy Gateway v1.10.1, Envoy proxy distroless-v1.40.2, `registry:3.1.3` (pin digest index đa kiến trúc).
 - Registry mirror: 3 instance `registry:3.1.3` (docker.io, registry.k8s.io, quay.io) dùng chung volume cache. containerd đọc `hosts.toml` qua `config_path`, không cần restart containerd. Cache sau lần cold khoảng 655 MB.
 - Thời gian cka-c1 (1 control plane + 2 worker), tổng các pha addon: cold **260 s**, warm (cache còn, có Internet) **155 s**. Khi chặn Internet, warm là 276 s vì mirror chờ timeout 15 s cho mỗi tag.
@@ -275,7 +276,7 @@ Thông tin giao diện khác đã được xác nhận:
 Kèm theo: `answers.md` có lời giải từng bước (đúng như cách làm trong đề thật, có `ssh`, `sudo -i`).
 
 ### Kết quả Phase 3
-**ĐÃ VIẾT, CHƯA CHẠY TRÊN CLUSTER.** Mọi kiểm chứng là tĩnh hoặc chạy một phần cục bộ. Chi tiết: [`REPORT-w1.md`](.spike/phase3/REPORT-w1.md), [`REPORT-w2.md`](.spike/phase3/REPORT-w2.md), [`REPORT-w3.md`](.spike/phase3/REPORT-w3.md), [`REPORT-w4.md`](.spike/phase3/REPORT-w4.md), [`REPORT-fixA.md`](.spike/phase3/REPORT-fixA.md), [`REPORT-fixB.md`](.spike/phase3/REPORT-fixB.md).
+**ĐÃ VIẾT, CHƯA CHẠY TRÊN CLUSTER.** Mọi kiểm chứng là tĩnh hoặc chạy một phần cục bộ. Chi tiết: `.spike/phase3/REPORT-w1.md`, `.spike/phase3/REPORT-w2.md`, `.spike/phase3/REPORT-w3.md`, `.spike/phase3/REPORT-w4.md`, `.spike/phase3/REPORT-fixA.md`, `.spike/phase3/REPORT-fixB.md`.
 - `facilitator/assets/exams/cka/005/` có đủ 17 câu, tổng **100 điểm** (`assessment.json`, `answers.md`, `config.json`, `scripts/setup`, `scripts/validation`, `scripts/charts`, `scripts/crds`).
 - Phân công theo worker: W1 câu 1, 2, 3, 7, 11 (26 điểm); W2 câu 4, 5, 6, 15 (20 điểm); W3 câu 8, 9, 10, 16 (22 điểm); W4 câu 12, 13, 14, 17 (32 điểm).
 - Sửa lần 1 (fixA): Q4 thêm Deployment `cache-filler` giữ 512Mi trên `cka-c1-worker` để tạo chênh lệch MEMORY%. Q5 bỏ `rollout status` 150 s; validation chờ tối đa 35 s rồi đo lại 20 s để không chờ backoff.
