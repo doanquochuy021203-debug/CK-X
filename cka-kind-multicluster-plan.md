@@ -1,6 +1,6 @@
 # Kế hoạch: Chuyển CK-X sang KIND multi-cluster để ôn CKA giống đề thật
 
-> **Trạng thái:** Phase 0–4 đã xong; đang ở bước tích hợp chạy thật end-to-end (trước Phase 5)
+> **Trạng thái:** Hoàn tất (Phase 0–5 và bước tích hợp chạy thật end-to-end đã xong; chưa push)
 > **Mục tiêu:** Giữ nguyên cách chạy của CK-X (`docker compose up --build`, facilitator → jumphost → k8s-api-server),
 > nhưng cluster được tạo bằng **KIND (kubeadm thật)**, hỗ trợ **nhiều cluster trong một đề**, cho phép
 > **SSH vào node** để làm troubleshooting thật (kubelet, static pod, etcd, CNI), và tạo một bộ **Mock Exam CKA**
@@ -310,9 +310,34 @@ Kèm theo: `answers.md` có lời giải từng bước (đúng như cách làm 
 - Cần chạy thật trên k3d: với mỗi câu, setup → chấm (phải FAIL) → làm theo `answers.md` → chấm (phải PASS). Q15 cka-003 vẫn phụ thuộc CoreDNS, nên nếu Q5 chưa sửa thì Q15 có thể FAIL.
 - Việc còn lại trước khi phát hành: đổi tên validator không khớp nội dung (`cka-003`: `q7_s1_validate_etcdctl_exists.sh`, `q7_s2_validate_snapshot_file.sh`, `q15_s1_validate_coredns_configmap.sh`; `cka-004`: `q17_s1_validate_coredns_replicas.sh`, `q17_s2_validate_coredns_pods.sh`); xoá `assets.tar.gz` cũ của cả hai đề (facilitator tự tạo lại khi khởi động); cập nhật mô tả `cka-003` trong `labs.json` (còn ghi Q7 chỉ chạy trên KIND); xác minh image k3s mặc định của k3d v5.8.3 (hiện mới là suy luận).
 
+### Kết quả tích hợp (chạy thật end-to-end)
+**ĐẠT.** Mọi lượt chạy qua facilitator API (`POST /exams` → `/evaluate` → `/terminate`) bằng harness `.spike/integration/harness/api.sh`. Theo từng câu dùng `qflow.sh`: chấm (phải FAIL) → chạy lại setup → chấm (vẫn FAIL) → giải theo `answers.md` → chấm (phải PASS). Log trong `.spike/integration/` (không commit).
+
+| Chặng | Nội dung | Kết quả đo | Commit |
+|---|---|---|---|
+| 1 | Build lại toàn stack; nối registry mirror, prefetch image và addon vào `env-setup-kind`; `kind-smoke` cài đủ ingress-nginx, Gateway, MetalLB trên `cka-c1` | `kind-smoke` warm-up **245 s**, RAM đỉnh `kind-cluster` **5,15 GiB**; chấm sai **0/30**, đúng **30/30** | `1673e25`, `3522217`, `a64c9d7` |
+| 2 | `cka-005` chạy thật lần đầu; sửa validator PASS khi chưa giải (Q3, Q7, Q8, Q12) hoặc không bao giờ PASS (Q4 tên + selector, Q17 jsonpath `length`); đăng ký đề vào `labs.json` | Cold (cache mirror trống) **356 s**, RAM đỉnh **5,72 GiB**; warm **258 s**, **5,62 GiB**; chưa giải **0/100**, giải hết **100/100**. `warmUpTimeInSeconds` = 430 (356 s + 20%) | `ecfea41`, `61f63db` |
+| 2b | `cka-005`: validator kiểm điều kiện rẻ trước khi chờ (Q2, Q3, Q7, Q11, Q13, Q15); pin `nginx:1.27`, thêm `pause:3.10` vào `images.txt` | Warm-up **274 s**; chấm bài chưa giải từ khoảng 12,5 phút xuống **62 s**; **0/100** và **100/100** | `a9fd809` |
+| 3 | `cka-003`, `cka-004` chạy thật trên k3d (v1.31.5+k3s1); sửa validator, đổi tên validator lỗi thời, đổi tên và mô tả đề | `cka-003`: warm-up 61 s / 76 s, **0/100** → **100/100**. `cka-004`: lượt đầu bài chưa giải được **9/100** (Q4 setup tạo sẵn secret của Q3), sau sửa **0/100** → **100/100**, warm-up 76 s / 46 s | `698f3b4`, `342e32d`, `cd5b9b8` |
+
+- Mọi câu của `cka-003`, `cka-004`, `cka-005` đều FAIL trước khi giải, FAIL sau khi chạy setup lần 2, PASS sau khi giải.
+- Các "bẫy" gặp khi chạy thật đã ghi vào `docs/how-to-add-new-labs.md` (mục "Verification checklist").
+
 ### Phase 5 — Tài liệu
 - Cập nhật `docs/how-to-add-new-labs.md`: engine, `clusters`, `context`, `ckx-node`, quy ước viết script (mục 3.4).
 - Cập nhật `docs/development-setup.md` (RAM/WSL2) và `AGENTS.md`.
+
+### Kết quả Phase 5
+**ĐẠT.**
+- Hồi quy cuối (21/12, tuần tự, qua API, chưa giải → chấm → terminate): `kind-smoke` warm-up **229 s**, **0/30**; `cka-002` (k3d) **46 s**, **0/102**; `ckad-001` (k3d) **46 s**, **0/108**. Sau mỗi lần terminate: không còn cluster kind/k3d, không còn kubeconfig của đề, chỉ còn 3 container registry mirror. Tổng điểm 102/108 của `cka-002`/`ckad-001` là sẵn có từ upstream (`totalMarks` = 100), không do thay đổi của plan này.
+- `npm test` (facilitator): **10/10** test pass; jest 29.7.0 đã nằm trong `devDependencies`.
+- Tài liệu (tiếng Anh): `docs/how-to-add-new-labs.md` thêm mục "KIND multi-cluster labs" và sửa phần cân nhắc lỗi thời (SSH chỉ không có trên k3d; setup chạy tuần tự chứ không đồng thời); `docs/development-setup.md` thêm yêu cầu RAM, pagefile Windows, cache image và số đo warm-up; `AGENTS.md` thêm engine, `ckx-node`, quy trình kiểm chứng đề, cách chạy Jest; `README.md` thêm 2 dòng về `cka-005` và yêu cầu RAM.
+
+### Việc tương lai
+- **Mock Exam 2** (KIND): kubeadm upgrade control plane lên minor kế tiếp (cần preload binary kubeadm/kubelet bản mới vào node); scale CoreDNS về 0 trên `cka-c2` rồi cho thí sinh tìm và sửa; các câu troubleshoot khác chỉ đặt trên `cka-c2`/`cka-c3`.
+- **Thay ingress-nginx:** ingress-nginx đã ngừng bảo trì từ 03/2026; cân nhắc controller Ingress khác (giữ IngressClass `nginx` hoặc đổi tên kèm sửa đề), hoặc chuyển dần câu Ingress sang Gateway API.
+- **Alias SSH động:** alias cluster đang hardcode `cka-c1 cka-c2 cka-c3`, alias node chỉ khớp `cka-*`. Sinh `~/.ssh/config` theo `clusters` của từng đề (ví dụ trong `prepare-exam-env`) để tên cluster khác cũng `ssh` được.
+- Chưa kiểm chứng: MetalLB khi nhiều cluster cùng bật (hiện `env-setup-kind` từ chối); profile lite (chưa đo RAM).
 
 ---
 
