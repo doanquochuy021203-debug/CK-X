@@ -1,6 +1,6 @@
 # Kế hoạch: CKA Mock Exam 2 (`cka-006`) và Mock Exam 3 (`cka-007`) trên KIND
 
-> **Trạng thái:** Plan đã duyệt toàn bộ (mục 7), chưa implement. Bắt đầu từ Phase 0.
+> **Trạng thái:** Plan đã duyệt toàn bộ (mục 7). Phase 0 xong (mọi spike đạt, xem "Kết quả Phase 0"); đang Phase 1.
 > **Phạm vi:** 2 đề CKA mới, mỗi đề 17 câu, 120 phút, đạt 66%, tổng `weightage` = 100, viết tiếng Anh.
 > `cka-006` khó tương đương `cka-005`; `cka-007` khó hơn (nhiều câu nhiều bước, có HA và kubeadm upgrade).
 > **Tuân theo:** `docs/cka-exam-blueprint.md` (format, tỉ trọng ±3, mã năng lực, quy tắc câu phá hoại, mẫu bảng mục 4),
@@ -264,6 +264,23 @@ mỗi spike. Báo cáo vào `.spike/exam67/phase0/REPORT-<spike>.md` (không com
 | S10 Gateway | Envoy Gateway v1.10.1: weight, header match, HTTPS terminate, redirect 301 | Cả bốn | Giảm phạm vi câu |
 
 **Tiêu chí đạt Phase 0:** mọi spike có kết luận; thay đổi plan (nếu có) được ghi lại và user duyệt trước Phase 1.
+
+### Kết quả Phase 0 (2026-12-21, mọi spike đạt, không dùng phương án dự phòng)
+
+| Spike | Kết quả | Ảnh hưởng tới implement |
+|---|---|---|
+| S1 | cka-006: tạo 223 s, peak 7,07 GiB (ổn định 6,91). cka-007: 346 s, peak 8,17 GiB; lúc kubeadm upgrade 8,34 GiB | Giữ trần 10G, **không làm I-7** |
+| S2 | HA 3 CP + LB chạy với template CK-X; cert mọi apiserver có SAN `k8s-api-server`; manifest hỏng trên CP2 thì kubelet **giữ** pod cũ cho tới khi restart kubelet; sau restart: apiserver CP2 tắt, kubectl qua LB 20/20; CP2 NotReady (kubelet.conf của CP trỏ apiserver của chính nó), mirror pod cũ vẫn hiện `1/1` | cka-007 Q2: setup restart kubelet; validator không tin mirror pod (dùng node CP2 Ready + crictl + `readyz`). Validator cka-c3 khác (Q5) không dựa vào CP2 |
+| S3 | Upgrade CP v1.36.4 → v1.37.0 bằng binary `/opt/k8s-v1.37.0/`: plan 12 s, apply ≈ 195 s, tổng 209 s, không lỗi preflight, `kubeadm-flags.env` giữ nguyên | Offline: image qua mirror; prefetch 7 image ở I-6, kiểm lại log prefetch ở Phase 5 |
+| S4 | `kubeadm reset -f` + join bằng đúng lệnh `--print-join-command` thành công, chỉ `[WARNING Swap]`; preflight v1.37 **không** chặn `ip_forward=0`; hai sysctl theo netns; mạng pod vẫn chạy khi `ip_forward=0` (Calico bật forwarding trên `cali*`) | cka-006 Q6: không cần `--ignore-preflight-errors`; s3 (pod trên worker2) không chứng minh ip_forward, CA-2 chấm bằng s1 |
+| S5 | `kubeadm join phase control-plane-prepare download-certs` trong container `kindest/node` tạm trên network `kind`: key đúng rc 0, key sai rc 1 | cka-006 Q10 s3 chấm key thật |
+| S6 | `containerRuntimeEndpoint` nằm trong `/var/lib/kubelet/config.yaml`; NotReady sau 46 s. apiserver `--etcd-servers` cổng 2380 chết ổn định. kubelet.conf của worker HA trỏ `cka-c3-external-load-balancer:6443`; node có `curl` | Như bảng câu hỏi |
+| S7 | Learner thêm bằng peer không tồn tại: `unstarted`, **tên rỗng**, `endpoint health --cluster` 3/3, xoá được theo ID | cka-007 Q7: nhận diện member thừa bằng trạng thái/peer URL, không bằng tên |
+| S8 | `--config` sai → kube-proxy Error; Service mới không có rule (ClusterIP, NodePort 30090), Service cũ vẫn chạy; sửa xong rule có ngay | Như bảng câu hỏi |
+| S9 | local-path nhận PVC RWOP; pod thứ hai qua scheduler Pending với lý do ReadWriteOncePod; pod đặt `nodeName` bỏ qua scheduler và chạy được | cka-007 Q16 s3: pod thứ hai không đặt `nodeName` |
+| S10 | Header match 10/10, weight 80/20 (33/7 trên 40), HTTPS terminate, redirect 301 đều đạt | Như bảng câu hỏi |
+
+Báo cáo chi tiết: `.spike/exam67/phase0/REPORT-S1.md` … `REPORT-S10.md` (không commit).
 
 ### Phase 1 — Hạ tầng (I-1 … I-6, I-9 phần kỹ thuật)
 
