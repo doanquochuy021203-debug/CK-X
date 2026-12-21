@@ -1,0 +1,19 @@
+#!/bin/bash
+# Usage: ckx-node <node> <command>          1 arg: sent as-is, the node's bash interprets it (; | && $VAR)
+#        ckx-node <node> <cmd> [args...]    2+ args: each arg kept exactly (printf %q), like docker exec argv
+#        ckx-node <node> < script.sh        no command: stdin is forwarded as the script
+set -u
+usage() { echo 'Usage: ckx-node <node> <command> [args...] | ckx-node <node> < script.sh' >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+node=$1; shift
+name_re='^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$'
+[[ $node =~ $name_re ]] || { echo "ckx-node: invalid node name: $node" >&2; exit 2; }
+ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+remote="docker exec -i $node bash -l"
+if [[ $# -eq 0 ]]; then
+  [[ -t 0 ]] && usage
+  ssh "${ssh_opts[@]}" candidate@k8s-api-server "$remote"
+else
+  if [[ $# -eq 1 ]]; then cmd=$1; else cmd=$(printf '%q ' "$@"); fi
+  printf '%s\n' "$cmd" | ssh "${ssh_opts[@]}" candidate@k8s-api-server "$remote"
+fi

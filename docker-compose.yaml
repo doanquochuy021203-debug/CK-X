@@ -150,15 +150,16 @@ services:
     hostname: k8s-api-server
     privileged: true # Required for running containers inside KIND
     expose:
-      - "6443"
+      - "6443-6446"
       - "22"
     volumes:
       - kube-config:/home/candidate/.kube # Shared volume for Kubernetes config
+      - kind-docker-data:/var/lib/docker
     deploy:
       resources:
         limits:
-          cpus: "2"
-          memory: 4G
+          cpus: "4"
+          memory: 10G
         reservations:
           cpus: "1"
           memory: 2G
@@ -241,3 +242,4 @@ networks:
 
 volumes:
   kube-config: # Shared volume for Kubernetes configuration
+  kind-docker-data: # Persistent nested Docker image cache for KIND

@@ -11,6 +11,16 @@ if [ -z "$CLUSTER_NAME" ]; then
     exit 1
 fi
 
+# Delete all KIND clusters and their kubeconfig files if present.
+for kind_cluster in $(kind get clusters 2>/dev/null); do
+    kind delete cluster --name "$kind_cluster" || exit 1
+done
+for kubeconfig in /home/candidate/.kube/*kubeconfig; do
+    [ -f "$kubeconfig" ] || continue
+    rm -f "$kubeconfig"
+    echo "Kubeconfig file deleted."
+done
+
 # Check if the K3d cluster is running
 if k3d cluster list | grep -q "$CLUSTER_NAME"; then
     # Delete the K3d cluster

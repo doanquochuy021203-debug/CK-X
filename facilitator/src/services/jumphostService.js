@@ -25,7 +25,7 @@ const MetricService = require('./metricService');
  * @param {number} nodeCount - The number of nodes to prepare (default: 1)
  * @returns {Promise<Object>} Result object with success status and data
  */
-async function setupExamEnvironment(examId, nodeCount = 1) {
+async function setupExamEnvironment(examId, nodeCount = 1, config = {}) {
   try {
     // Update exam status to PREPARING
     await redisClient.persistExamStatus(examId, 'PREPARING');
@@ -35,7 +35,13 @@ async function setupExamEnvironment(examId, nodeCount = 1) {
     await remoteDesktopService.restartVncSession();
 
     // Execute the prepare-exam-env command on the jumphost
-    const command = `prepare-exam-env ${nodeCount} ${examId}`;
+    const engine = config.engine || 'k3d';
+    const clustersB64 = engine === 'kind'
+      ? Buffer.from(JSON.stringify(config.clusters)).toString('base64')
+      : null;
+    const command = engine === 'kind'
+      ? `prepare-exam-env ${nodeCount} ${examId} kind ${clustersB64}`
+      : `prepare-exam-env ${nodeCount} ${examId}`;
     
     logger.info(`Executing command on jumphost: ${command}`);
     const result = await sshService.executeCommand(command);

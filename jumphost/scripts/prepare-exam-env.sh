@@ -10,6 +10,8 @@ log() {
 # Set defaults
 NUMBER_OF_NODES=${1:-1}
 EXAM_ID=${2:-""}
+ENGINE=${3:-k3d}
+CLUSTERS_B64=${4:-}
 
 echo "Exam ID: $EXAM_ID"
 echo "Number of nodes: $NUMBER_OF_NODES"
@@ -40,7 +42,24 @@ if ! [[ "$NUMBER_OF_NODES" =~ ^[0-9]+$ ]]; then
 fi
 
 # Setup kind cluster
-ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup $NUMBER_OF_NODES $CLUSTER_NAME"
+if [[ "$ENGINE" == kind ]]; then
+  [[ -n "$CLUSTERS_B64" ]] || { log "ERROR: kind clusters spec is required"; exit 2; }
+  ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup-kind $CLUSTERS_B64" || { log "ERROR: kind setup failed"; exit 1; }
+  mapfile -t cluster_names < <(printf '%s' "$CLUSTERS_B64" | base64 -d | jq -r '.[].name')
+  for cluster in "${cluster_names[@]}"; do
+    ready=0
+    for attempt in {1..60}; do
+      if kubectl --kubeconfig /home/candidate/.kube/kubeconfig --context "$cluster" get nodes >/dev/null 2>&1; then ready=1; break; fi
+      sleep 2
+    done
+    [[ "$ready" == 1 ]] || { log "ERROR: timed out waiting for $cluster"; exit 1; }
+  done
+elif [[ "$ENGINE" == k3d ]]; then
+  # Legacy k3d command remains unchanged.
+  ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup $NUMBER_OF_NODES $CLUSTER_NAME"
+else
+  log "ERROR: unsupported engine $ENGINE"; exit 2
+fi
 
 #Pull assets from URL
 curl facilitator:3000/api/v1/exams/$EXAM_ID/assets -o assets.tar.gz

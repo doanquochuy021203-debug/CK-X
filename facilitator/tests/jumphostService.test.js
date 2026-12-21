@@ -12,6 +12,7 @@ const redisClient = require('../src/utils/redisClient');
 // Mock dependencies
 jest.mock('../src/services/sshService');
 jest.mock('../src/utils/redisClient');
+jest.mock('../src/services/remoteDesktopService', () => ({ restartVncSession: jest.fn().mockResolvedValue(true) }));
 
 describe('Jumphost Service', () => {
   beforeEach(() => {
@@ -20,6 +21,27 @@ describe('Jumphost Service', () => {
   });
 
   describe('setupExamEnvironment', () => {
+    it('keeps the legacy command when engine is omitted', async () => {
+      sshService.executeCommand.mockResolvedValueOnce({ exitCode: 0, stdout: 'ok', stderr: '' });
+      await jumphostService.setupExamEnvironment('legacy-exam', 1);
+      expect(sshService.executeCommand).toHaveBeenCalledWith('prepare-exam-env 1 legacy-exam');
+    });
+
+    it('keeps the legacy command for explicit k3d', async () => {
+      sshService.executeCommand.mockResolvedValueOnce({ exitCode: 0, stdout: 'ok', stderr: '' });
+      await jumphostService.setupExamEnvironment('k3d-exam', 2, { engine: 'k3d' });
+      expect(sshService.executeCommand).toHaveBeenCalledWith('prepare-exam-env 2 k3d-exam');
+    });
+
+    it('encodes kind clusters as a single standard-base64 command argument', async () => {
+      const clusters = [{ name: 'cka-c1', workers: 2, cni: 'calico', addons: ['metrics-server'] }];
+      const encoded = Buffer.from(JSON.stringify(clusters)).toString('base64');
+      expect(encoded).toBe('W3sibmFtZSI6ImNrYS1jMSIsIndvcmtlcnMiOjIsImNuaSI6ImNhbGljbyIsImFkZG9ucyI6WyJtZXRyaWNzLXNlcnZlciJdfV0=');
+      sshService.executeCommand.mockResolvedValueOnce({ exitCode: 0, stdout: 'ok', stderr: '' });
+      await jumphostService.setupExamEnvironment('kind-exam', 2, { engine: 'kind', clusters });
+      expect(sshService.executeCommand).toHaveBeenCalledWith(`prepare-exam-env 2 kind-exam kind ${encoded}`);
+    });
+
     it('should update exam status to PREPARING, execute the prepare command, and update status to READY on success', async () => {
       // Mock successful SSH command execution
       sshService.executeCommand.mockResolvedValueOnce({
@@ -37,7 +59,7 @@ describe('Jumphost Service', () => {
       expect(redisClient.persistExamStatus).toHaveBeenNthCalledWith(2, 'test-exam-id', 'READY');
 
       // Verify SSH command execution
-      expect(sshService.executeCommand).toHaveBeenCalledWith('prepare-exam-env 2');
+      expect(sshService.executeCommand).toHaveBeenCalledWith('prepare-exam-env 2 test-exam-id');
 
       // Verify result
       expect(result).toEqual({

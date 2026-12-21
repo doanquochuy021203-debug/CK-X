@@ -1,0 +1,62 @@
+#!/bin/bash
+exec >> /proc/1/fd/1 2>&1
+set -uo pipefail
+spec_b64="${1:-}"
+[[ -n "$spec_b64" ]] || { echo "ERROR: cluster spec base64 is required"; exit 2; }
+spec_file=$(mktemp)
+trap 'rm -f "$spec_file"' EXIT
+if ! printf '%s' "$spec_b64" | base64 -d > "$spec_file" || ! jq -e 'type == "array" and length > 0' "$spec_file" >/dev/null; then echo "ERROR: invalid cluster JSON/base64"; exit 2; fi
+count=$(jq 'length' "$spec_file")
+declare -A ports pids
+configs=(); indices=()
+for i in $(seq 0 $((count - 1))); do
+  name=$(jq -r ".[$i].name // empty" "$spec_file"); workers=$(jq -r ".[$i].workers // empty" "$spec_file"); cni=$(jq -r ".[$i].cni // empty" "$spec_file")
+  subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file"); port=$((6443 + i))
+  if [[ ! "$name" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ || ! "$workers" =~ ^[0-9]+$ || ( "$cni" != calico && "$cni" != none ) ]]; then echo "ERROR: invalid cluster entry at index $i"; exit 2; fi
+  if kind get clusters | grep -Fxq "$name"; then echo "Deleting existing kind cluster $name for idempotent recreation"; kind delete cluster --name "$name" || exit 1; fi
+  cfg="/tmp/$name.kind.yaml"; worker_lines=""
+  for n in $(seq 1 "$workers"); do worker_lines+="  - role: worker"$'
+'; done
+  sed -e "s/{{NAME}}/$name/" -e "s/{{PORT}}/$port/" -e "s#{{POD_SUBNET}}#$subnet#" -e '/{{WORKERS}}/d' /opt/ckx/templates/kind-cluster.yaml.tmpl > "$cfg"
+  printf '%s' "$worker_lines" >> "$cfg"
+  ports[$name]=$port; configs+=("$name"); indices+=("$i")
+  echo "Creating $name (workers=$workers cni=$cni subnet=$subnet port=$port)"
+  (kind create cluster --name "$name" --config "$cfg" > "/tmp/$name.create.log" 2>&1) & pids[$name]=$!
+done
+failed=0
+for name in "${configs[@]}"; do if wait "${pids[$name]}"; then echo "Created $name"; else failed=1; cat "/tmp/$name.create.log"; fi; done
+(( failed == 0 )) || { echo "ERROR: one or more kind clusters failed to create"; exit 1; }
+for idx in "${!configs[@]}"; do
+  name="${configs[$idx]}"; i="${indices[$idx]}"; cni=$(jq -r ".[$i].cni" "$spec_file"); subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file")
+  if [[ "$cni" == calico ]]; then
+    sed -e 's|# - name: CALICO_IPV4POOL_CIDR|- name: CALICO_IPV4POOL_CIDR|' -e "s|#   value: \"192.168.0.0/16\"|  value: \"$subnet\"|" /opt/ckx/addons/calico-v3.33.1.yaml > "/tmp/$name.calico.yaml"
+    kubectl --context "kind-$name" apply -f "/tmp/$name.calico.yaml" > "/tmp/$name.calico.log" 2>&1 || { cat "/tmp/$name.calico.log"; exit 1; }
+  fi
+  while IFS= read -r addon; do
+    [[ -z "$addon" ]] && continue
+    if [[ "$addon" == metrics-server ]]; then kubectl --context "kind-$name" apply -f /opt/ckx/addons/metrics-server-v0.9.1.yaml > "/tmp/$name.metrics.log" 2>&1 || { cat "/tmp/$name.metrics.log"; exit 1; }; else echo "WARNING: unsupported addon '$addon' on $name; skipping"; fi
+  done < <(jq -r ".[$i].addons[]?" "$spec_file")
+done
+for idx in "${!configs[@]}"; do
+  name="${configs[$idx]}"; i="${indices[$idx]}"; cni=$(jq -r ".[$i].cni" "$spec_file")
+  if [[ "$cni" == calico ]]; then echo "Waiting up to 300s for $name nodes to become Ready"; kubectl --context "kind-$name" wait --for=condition=Ready nodes --all --timeout=300s || { echo "ERROR: $name nodes did not become Ready"; exit 1; }; fi
+  if jq -e ".[$i].addons | index(\"metrics-server\")" "$spec_file" >/dev/null; then
+    kubectl --context "kind-$name" -n kube-system rollout status deployment/metrics-server --timeout=180s || { echo "ERROR: metrics-server rollout failed on $name"; exit 1; }
+    attempts=0; until kubectl --context "kind-$name" top nodes >/dev/null 2>&1; do attempts=$((attempts + 1)); (( attempts < 30 )) || { echo "ERROR: metrics API unavailable on $name after 60s"; exit 1; }; sleep 2; done
+  fi
+  node="$name-control-plane"; docker cp /opt/ckx/bin/etcdctl "$node":/usr/local/bin/etcdctl && docker cp /opt/ckx/bin/etcdutl "$node":/usr/local/bin/etcdutl || exit 1
+done
+for idx in "${!configs[@]}"; do
+  name="${configs[$idx]}"; port="${ports[$name]}"; tmp="/tmp/$name.kubeconfig"
+  rm -f "$tmp"
+  kind export kubeconfig --name "$name" --kubeconfig "$tmp" >/dev/null || exit 1
+  kubectl --kubeconfig "$tmp" config set-cluster "kind-$name" --server="https://k8s-api-server:$port" >/dev/null || exit 1
+  kubectl --kubeconfig "$tmp" config rename-context "kind-$name" "$name" >/dev/null || exit 1
+  sed -i "s/kind-$name/$name/g" "$tmp"
+  install -m 0644 "$tmp" "/home/candidate/.kube/$name.kubeconfig"
+done
+merged_paths=(); for name in "${configs[@]}"; do merged_paths+=("/home/candidate/.kube/$name.kubeconfig"); done
+KUBECONFIG=$(IFS=:; echo "${merged_paths[*]}") kubectl config view --flatten > /home/candidate/.kube/kubeconfig || exit 1
+kubectl --kubeconfig /home/candidate/.kube/kubeconfig config use-context "${configs[0]}" >/dev/null
+chmod 0644 /home/candidate/.kube/*.kubeconfig /home/candidate/.kube/kubeconfig
+echo "KIND setup complete: ${configs[*]}"

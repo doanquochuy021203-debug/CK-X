@@ -8,6 +8,10 @@
 echo "$(date '+%Y-%m-%d %H:%M:%S') | ===== INITIALIZATION STARTED ====="
 echo "$(date '+%Y-%m-%d %H:%M:%S') | Executing container startup script..."
 
+# Set inotify limits for KIND; some Docker hosts do not allow changing sysctls.
+sysctl -w fs.inotify.max_user_watches=524288 || true
+sysctl -w fs.inotify.max_user_instances=512 || true
+
 # Execute current entrypoint script
 if [ -f /usr/local/bin/startup.sh ]; then
     sh /usr/local/bin/startup.sh &
@@ -33,6 +37,8 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] Docker service is ready and opera
 
 #pull kindest/node image
 # docker pull kindest/node:$KIND_DEFAULT_VERSION
+# Pull the pinned KIND node image without delaying readiness for k3d exams.
+(docker pull "$KIND_DEFAULT_VERSION" > /tmp/kindest-node-pull.log 2>&1 || cat /tmp/kindest-node-pull.log) &
 
 #add user for ssh access
 adduser -S -D -H -s /sbin/nologin -G sshd sshd

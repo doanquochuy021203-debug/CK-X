@@ -25,11 +25,11 @@ ARG TARGETARCH
 
 #install kubectl for x86_64 and ARM64 architectures
 RUN if [ "$TARGETARCH" = "amd64" ]; then \
-    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" \
+    curl -LO "https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl" \
     && chmod +x kubectl \
     && mv kubectl /usr/local/bin/kubectl; \
     elif [ "$TARGETARCH" = "arm64" ]; then \
-    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/arm64/kubectl" \
+    curl -LO "https://dl.k8s.io/release/v1.37.0/bin/linux/arm64/kubectl" \
     && chmod +x kubectl \
     && mv kubectl /usr/local/bin/kubectl; \
     fi
@@ -84,7 +84,7 @@ RUN mkdir -p /tmp/exam-env
 EXPOSE 22
 
 RUN echo "export TERM=xterm" >> /home/candidate/.bashrc
-RUN echo "export KUBECONFIG=/home/candidate/.kube/kubeconfig" >> /home/candidate/.bashrc
+RUN echo 'if [ -z "$KUBECONFIG" ]; then export KUBECONFIG=/home/candidate/.kube/kubeconfig; fi' >> /home/candidate/.bashrc
 RUN echo "PS1='\[\e[32m\]\u@\h:\w\$ \[\e[0m\]'" >> /home/candidate/.bashrc
 
 #set kubectl autocompletion
@@ -99,6 +99,23 @@ RUN useradd -r -s /usr/sbin/nologin sshd
 # RUN service ssh start
 
 ENV CLUSTER_NAME=cluster
+
+COPY scripts/ckx-node /usr/local/bin/ckx-node
+RUN chmod +x /usr/local/bin/ckx-node && mkdir -p /home/candidate/.ssh && printf '%s\n' \
+  'Host *' \
+  '  StrictHostKeyChecking no' \
+  '  UserKnownHostsFile /dev/null' \
+  '' \
+  'Host cka-c1 cka-c2 cka-c3' \
+  '  HostName localhost' \
+  '  RequestTTY yes' \
+  '  RemoteCommand CKX_HOST=%n KUBECONFIG=/home/candidate/.kube/%n.kubeconfig exec bash -l' \
+  '' \
+  'Host cka-*-control-plane cka-*-worker*' \
+  '  HostName k8s-api-server' \
+  '  RequestTTY yes' \
+  '  RemoteCommand docker exec -it %n bash -l' > /home/candidate/.ssh/config && chown -R candidate: /home/candidate/.ssh && chmod 700 /home/candidate/.ssh && chmod 600 /home/candidate/.ssh/config
+RUN echo 'if [ -n "$CKX_HOST" ]; then PS1="\[\e[32m\]\u@$CKX_HOST:\w\$ \[\e[0m\]"; fi' >> /home/candidate/.bashrc
 
 # Start SSH and Minikube on container start
 CMD ["/bin/bash", "-c", "service ssh start && dockerd & tail -f /dev/null"]

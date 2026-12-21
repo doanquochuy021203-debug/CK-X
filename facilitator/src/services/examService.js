@@ -37,6 +37,10 @@ async function createExam(examData) {
     // fetch exam config from the asset path and append it to the examData
     const examConfig = fs.readFileSync(path.join(process.cwd(),  examData.assetPath, 'config.json'), 'utf8');
     examData.config = JSON.parse(examConfig); 
+    const configError = validateExamConfig(examData.config);
+    if (configError) {
+      return { success: false, error: 'Invalid exam config', message: configError };
+    }
     delete examData.answers;
 
     //persist created at time
@@ -57,7 +61,7 @@ async function createExam(examData) {
     
     // Set up the exam environment asynchronously
     // This will happen in the background while the response is sent back to the client
-    setupExamEnvironmentAsync(examId, nodeCount);
+    setupExamEnvironmentAsync(examId, nodeCount, examData.config);
     
     // send metrics to metric server
     MetricService.sendMetrics(examId, {
@@ -94,10 +98,36 @@ async function createExam(examData) {
  * @param {string} examId - The exam ID
  * @param {number} nodeCount - Number of nodes to prepare
  */
-async function setupExamEnvironmentAsync(examId, nodeCount) {
+function validateExamConfig(config) {
+  if (!config || !['k3d', 'kind'].includes(config.engine || 'k3d')) {
+    return 'engine must be either k3d or kind';
+  }
+  if ((config.engine || 'k3d') === 'kind') {
+    if (!Array.isArray(config.clusters) || config.clusters.length === 0) {
+      return 'kind engine requires a non-empty clusters array';
+    }
+    const names = new Set();
+    for (const cluster of config.clusters) {
+      if (!cluster || typeof cluster.name !== 'string' || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(cluster.name)) {
+        return 'each cluster must have a valid name';
+      }
+      if (names.has(cluster.name)) return 'cluster names must be unique';
+      names.add(cluster.name);
+      if (!Number.isInteger(cluster.workers) || cluster.workers < 0 || !['calico', 'none'].includes(cluster.cni)) {
+        return `cluster ${cluster.name} must have a non-negative integer workers value and supported cni`;
+      }
+      if (cluster.addons !== undefined && (!Array.isArray(cluster.addons) || cluster.addons.some(addon => typeof addon !== 'string'))) {
+        return `cluster ${cluster.name} addons must be an array of strings`;
+      }
+    }
+  }
+  return null;
+}
+
+async function setupExamEnvironmentAsync(examId, nodeCount, config) {
   try {
     // Call the jumphost service to set up the exam environment
-    const result = await jumphostService.setupExamEnvironment(examId, nodeCount);     
+    const result = await jumphostService.setupExamEnvironment(examId, nodeCount, config);
     
     if (!result.success) {
       logger.error(`Failed to set up exam environment for exam ${examId}`, {
