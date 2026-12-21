@@ -1,6 +1,6 @@
 # Kế hoạch: CKA Mock Exam 2 (`cka-006`) và Mock Exam 3 (`cka-007`) trên KIND
 
-> **Trạng thái:** Plan, chưa implement. Chờ duyệt các điểm ở mục 7.
+> **Trạng thái:** Plan đã duyệt (mục 7), chưa implement. Còn chờ xác nhận điểm 3 (RAM cka-007).
 > **Phạm vi:** 2 đề CKA mới, mỗi đề 17 câu, 120 phút, đạt 66%, tổng `weightage` = 100, viết tiếng Anh.
 > `cka-006` khó tương đương `cka-005`; `cka-007` khó hơn (nhiều câu nhiều bước, có HA và kubeadm upgrade).
 > **Tuân theo:** `docs/cka-exam-blueprint.md` (format, tỉ trọng ±3, mã năng lực, quy tắc câu phá hoại, mẫu bảng mục 4),
@@ -135,8 +135,8 @@ Config dự kiến (field mới `version`, `controlPlanes`, `upgradeTarget`, xem
 ]
 ```
 
-Ngưỡng quyết định (Phase 0, spike S1): peak đo được **≤ 8,5 GiB** → giữ limit 10 GB; **> 8,5 GiB** → chọn một trong
-hai phương án ở mục 7, điểm 3 (nâng limit lên 12 GB, hoặc `cka-c3` bỏ worker và chuyển Q1 sang `cka-c3-control-plane3`).
+RAM chỉ bị dùng trong lúc thi: cluster tạo khi bắt đầu đề và bị xoá khi terminate. Limit 10 GB là trần của container.
+Ngưỡng (Phase 0, spike S1): peak **≤ 8,5 GiB** → giữ trần 10 GB; **> 8,5 GiB** → nâng trần lên 12 GB (mục 7, điểm 3).
 
 Vì sao cụm HA đủ an toàn cho câu "apiserver hỏng" (Q2 cka-007): LB của kind v0.33.0 là Envoy có health check `/healthz`
 (2 s, 2 lần lỗi là loại backend), nên khi apiserver trên CP2 chết, kubectl qua LB vẫn chạy và các câu khác trên `cka-c3`
@@ -194,7 +194,7 @@ Thời gian ước tính (phút): 6, 7, 4, 7, 7, 12, 8, 7, 6, 5, 7, 7, 7, 8, 8, 
 | 3 | cka-c1 / `ssh cka-c1` | TS-3, WL-3 | TS | 6 | Ns `hpa-lab`: Deployment `search` (`nginx:1.27`, không có resources), HPA v2 `search` CPU 50%, min 2 max 5 → `<unknown>`, FailedGetResourceMetric | Làm HPA chạy: thêm requests cpu 100m / memory 64Mi (không đổi image); thêm metric memory `averageValue: 100Mi`; `behavior.scaleUp`: tối đa 2 pod mỗi 60 s; HPA phải `ScalingActive=True` | s1 (2) requests đúng; s2 (2) spec HPA: CPU 50%, memory 100Mi, policy scaleUp `Pods 2 / 60s`; s3 (2) `ScalingActive=True` và `status.currentMetrics` có cpu | Metrics trễ: chờ ≤ 90 s sau khi s1/s2 đạt. Khác cka-005 Q16 (tạo HPA mới) |
 | 4 | cka-c1 / `ssh cka-c1` | TS-4 | TS | 5 | Ns `ingest-lab`: 3 pod `ingest-a/b/c` (label `app=ingest`), container `parser` ghi INFO/ERROR kèm tên pod; container `uploader` của **riêng** `ingest-b` in `upload failed: token expired (attempt N)` rồi exit 1 | (a) Ghi log của **instance trước** của container đang restart vào `uploader-previous.log`. (b) Ghi mọi dòng ERROR của container `parser` trong mọi pod `app=ingest` trong 5 phút gần nhất, mỗi dòng có tiền tố pod/container (dạng `--prefix`), vào `parser-errors.txt` | s1 (2) mọi dòng của file có `ingest-b` và `upload failed`, attempt nhỏ hơn số restart hiện tại; s2 (3) mỗi pod có ≥ 1 dòng, mọi dòng bắt đầu `[pod/ingest-` và chứa ERROR, là tập con của log `parser` | Log thay đổi liên tục: chấm tập con và định dạng, không so khớp tuyệt đối |
 | 5 | cka-c3 / `ssh cka-c3` | TS-5, SN-1, SN-3 | TS | 6 | Patch DaemonSet `kube-proxy`: `--config=/var/lib/kube-proxy/config.conf` → `.../kube-proxy.conf` → CrashLoop; **sau đó** tạo ns `svc-lab`, Deployment + Service `orders` (ClusterIP và NodePort 30090) → không có rule | Service `orders` không truy cập được qua ClusterIP và NodePort 30090 dù pod Ready. Sửa nguyên nhân gốc, không sửa Service/Deployment `orders` | s1 (2) arg `--config` đúng file trong ConfigMap và pod kube-proxy Ready trên 3 control plane (rẻ: kiểm arg trước); s2 (2) curl ClusterIP từ pod (ghim CP) trả 200; s3 (2) curl `localhost:30090` trên một CP node (ckx-node) trả 200 | Q1 làm worker NotReady → validator chỉ dùng control plane. Rule iptables cũ còn tồn tại nên Service phải được tạo sau khi kube-proxy hỏng |
-| 6 | cka-c2 / `ssh cka-c2-control-plane` | CA-4, CA-3 | CA | 8 | Cluster v1.36.4 (CP + 1 worker); Deployment `web` 2 replica; v1.37.0 được chuẩn bị sẵn trên node theo phương án A/B (mục 4, I-3); image v1.37.0 có trong mirror | Upgrade **control plane** `cka-c2-control-plane` từ v1.36.4 lên đúng v1.37.0: drain (bỏ qua DaemonSet), nâng kubeadm, `upgrade plan/apply`, nâng kubelet và kubectl, restart kubelet, uncordon. **Không** upgrade worker | s1 (2) `kubeadm-config` `kubernetesVersion: v1.37.0` và image apiserver/controller-manager/scheduler `v1.37.0` (rẻ); s2 (3) kubeletVersion của CP = v1.37.0, `kubeadm version` và `kubectl version --client` trên node = v1.37.0; s3 (2) CP Ready và schedulable; s4 (1) worker vẫn v1.36.4 Ready, `web` Available | **Cần spike S3.** `kubeadm upgrade apply` mất vài phút (nâng cả etcd 3.6.8 → 3.7.0). Setup không thể hạ version: re-run setup trước khi giải thì vô hại; sau khi giải phải tạo đề mới |
+| 6 | cka-c2 / `ssh cka-c2-control-plane` | CA-4, CA-3 | CA | 8 | Cluster v1.36.4 (CP + 1 worker); Deployment `web` 2 replica; v1.37.0 được chuẩn bị sẵn trên node theo phương án A: binary trong `/opt/k8s-v1.37.0/` (mục 4, I-3); image v1.37.0 có trong mirror | Upgrade **control plane** `cka-c2-control-plane` từ v1.36.4 lên đúng v1.37.0: drain (bỏ qua DaemonSet), nâng kubeadm, `upgrade plan/apply`, nâng kubelet và kubectl, restart kubelet, uncordon. **Không** upgrade worker | s1 (2) `kubeadm-config` `kubernetesVersion: v1.37.0` và image apiserver/controller-manager/scheduler `v1.37.0` (rẻ); s2 (3) kubeletVersion của CP = v1.37.0, `kubeadm version` và `kubectl version --client` trên node = v1.37.0; s3 (2) CP Ready và schedulable; s4 (1) worker vẫn v1.36.4 Ready, `web` Available | **Cần spike S3.** `kubeadm upgrade apply` mất vài phút (nâng cả etcd 3.6.8 → 3.7.0). Setup không thể hạ version: re-run setup trước khi giải thì vô hại; sau khi giải phải tạo đề mới |
 | 7 | cka-c3 / `ssh cka-c3-control-plane` | CA-5, CA-4 | CA | 6 | Từ CP1: `etcdctl member add ckx-stale --learner --peer-urls=https://172.31.255.254:2380` (peer không tồn tại); re-run xoá member cũ rồi thêm lại | Cụm etcd HA có một member thừa không gắn với node nào. Xoá nó, xác nhận 3 member còn lại healthy. Ghi member list (ID hex, tên) vào `members.txt` và tên leader hiện tại vào `leader.txt` | s1 (2) member list đúng 3 member `cka-c3-control-plane{,2,3}` (rẻ); s2 (2) `endpoint health --cluster` 3/3 healthy; s3 (2) `members.txt` có đúng 3 ID; `leader.txt` là một member và khớp leader lúc chấm | **Cần spike S7** (learner chưa start không làm hỏng quorum, xoá được). Leader có thể đổi → điểm `leader.txt` nhỏ. Khác cka-005 Q7 (snapshot/restore) |
 | 8 | cka-c1 / `ssh cka-c1` | CA-1 | CA | 6 | Ns `ci`: ConfigMap `app-config`, `other-config` | ServiceAccount `deployer`; Role `config-updater` chỉ get/update/patch ConfigMap `app-config` (`resourceNames`); RoleBinding; Secret `deployer-token` type `kubernetes.io/service-account-token`; kubeconfig `deployer.kubeconfig` dùng token đó (server `https://k8s-api-server:6443`, CA nhúng) | s1 (2) dùng kubeconfig đó patch annotation vô hại vào `app-config` thành công; s2 (2) cùng kubeconfig: get `other-config` bị từ chối, delete `app-config` bị từ chối; s3 (2) Secret có token, kubeconfig dùng token (không dùng client cert) | Check âm ghép cặp với s1. Khác cka-005 Q8 và cka-006 Q7 (CSR) |
 | 9 | cka-c1 / `ssh cka-c1` | CA-6, CA-8 | CA | 6 | Chart vendored `backup-operator-1.2.0.tgz` (`crds/` BackupPolicy có openAPI schema: `schedule` string bắt buộc, `retention.days` int 1–30), `values-prod.yaml` | Cài release `backup` (ns `backup-system`, tạo ns) bằng `values-prod.yaml` và `replicaCount=2`; tạo BackupPolicy `nightly` (ns `apps`) chạy 02:00 hằng ngày, giữ 7 ngày (tên field tự tra bằng `kubectl explain`) | s1 (2) release deployed, values gồm giá trị file và `replicaCount=2`, operator 2 pod Ready; s2 (2) CRD Established (do Helm cài từ `crds/`); s3 (2) CR `nightly` có `schedule="0 2 * * *"`, `retention.days=7` | Khác cka-006 Q8 (upgrade, CRD không tự cài) và cka-005 Q9/Q10 |
@@ -230,11 +230,11 @@ Thứ tự setup theo glob (`q1, q10..q17, q2..q9`): mọi setup phải đúng b
 |---|---|---|---|---|
 | I-1 | `facilitator/src/services/examService.js` (`validateExamConfig`), `facilitator/tests/` | Chấp nhận field tuỳ chọn của `clusters[]`: `version` ∈ {`v1.37.0`, `v1.36.4`} (mặc định `v1.37.0`), `controlPlanes` ∈ {1, 3} (mặc định 1), `upgradeTarget` ∈ {`v1.37.0`}, chỉ hợp lệ khi `version` cũ hơn. Lỗi trả theo pattern hiện tại | Jest: config cũ vẫn hợp lệ; giá trị ngoài allowlist bị từ chối; `npm test` xanh | Không: field vắng mặt = hành vi cũ |
 | I-2 | `kind-cluster/templates/kind-cluster.yaml.tmpl`, `kind-cluster/scripts/env-setup-kind` | Image theo `version` (map version → digest) gắn cho **mọi** node (hiện worker không có `image`); sinh N dòng `role: control-plane`; bỏ container `*-external-load-balancer` khỏi vòng lặp copy `hosts.toml` (vì `kind get nodes` có liệt kê LB); copy `etcdctl/etcdutl` vào mọi control plane; nếu có `upgradeTarget` thì chuẩn bị bản v1.37.0 trên node (I-3) | Tạo cka-007 topology; `kind get nodes`; `kubectl get nodes -o wide` đúng version; `ckx-node cka-c3-control-plane2 etcdctl version` | kind-smoke, cka-005: không dùng field mới → template sinh ra giống hệt (so sánh bằng diff file config sinh ra) |
-| I-3 | `kind-cluster/Dockerfile` (+ `env-setup-kind`) | **Phương án A (đề xuất):** tải `kubeadm`, `kubelet` v1.37.0 từ `dl.k8s.io` (kiểm sha256 từ file `.sha256` cùng chỗ) vào `/opt/ckx/k8s/v1.37.0/` (kubectl v1.37.0 đã có); `env-setup-kind` copy vào `/opt/k8s-v1.37.0/` của node cluster có `upgradeTarget`. **Phương án B:** repo apt cục bộ (deb `kubeadm/kubelet/kubectl 1.37.0-1.1` + phụ thuộc vendored từ pkgs.k8s.io, phục vụ bằng `busybox httpd` trên network `kind`), thí sinh dùng `apt-get` như đề thật | S3: upgrade chạy hết offline | Image `kind-cluster` +≈ 150 MB (A) |
+| I-3 | `kind-cluster/Dockerfile` (+ `env-setup-kind`) | **Phương án A (đã chốt):** tải `kubeadm`, `kubelet` v1.37.0 từ `dl.k8s.io` (kiểm sha256 từ file `.sha256` cùng chỗ) vào `/opt/ckx/k8s/v1.37.0/` (kubectl v1.37.0 đã có); `env-setup-kind` copy cả ba vào `/opt/k8s-v1.37.0/` của mọi node thuộc cluster có `upgradeTarget` | S3: upgrade chạy hết offline | Image `kind-cluster` +≈ 150 MB |
 | I-4 | `kind-cluster/entrypoint.sh` | Pull nền `kindest/node:v1.36.4@sha256:099e…` và `envoyproxy/envoy:v1.36.2@sha256:4972…` (như đang làm với v1.37.0) | `docker images` trong `kind-cluster` | Thêm ≈ 1 GB disk volume `kind-docker-data`; không chậm readiness (chạy nền) |
 | I-5 | `jumphost/Dockerfile` | Pattern node `cka-*-control-plane cka-*-worker*` → `cka-*-control-plane* cka-*-worker*` | `ssh cka-c3-control-plane2` vào được | Không (pattern rộng hơn) |
 | I-6 | `kind-cluster/addons/images.txt` | Thêm 7 image control plane v1.37.0 (mục 0), `curlimages/curl:8.24.0@sha256:7e44…` và mọi image workload mới | Log prefetch không lỗi; câu chạy khi chặn Internet | Không |
-| I-7 | `docker-compose.yaml` | Chỉ khi S1 đo > 8,5 GiB và chọn nâng limit: `k8s-api-server` 10G → 12G | Đo lại peak cka-007 | Docker VM 24 GiB đủ; tăng áp lực commit memory Windows (giữ ≥ 12 GB trống) |
+| I-7 | `docker-compose.yaml` | Chỉ khi S1 đo > 8,5 GiB: nâng trần `k8s-api-server` 10G → 12G (trần, không giữ RAM khi không thi) | Đo lại peak cka-007 | Docker VM 24 GiB đủ; tăng áp lực commit memory Windows (giữ ≥ 12 GB trống) |
 | I-8 | `kind-cluster/scripts/env-cleanup` | Không đổi (kind delete xoá cả LB; image được giữ). Chỉ kiểm chứng | Sau terminate: `kind get clusters` rỗng, không còn container LB | Không |
 | I-9 | `docs/how-to-add-new-labs.md`, `AGENTS.md`, `docs/development-setup.md`, `kind-cluster/addons/README.md` | Ghi field mới, HA, version, bảng RAM mới | Review | Không |
 
@@ -254,7 +254,7 @@ mỗi spike. Báo cáo vào `.spike/exam67/phase0/REPORT-<spike>.md` (không com
 |---|---|---|---|
 | S1 RAM/thời gian | Peak `kind-cluster` và thời gian tạo topology cka-006, cka-007 (gồm HA, v1.36.4) | cka-006 ≤ 7,5 GiB; cka-007 ≤ 8,5 GiB; tạo xong < 8 phút | Mục 7, điểm 3 |
 | S2 HA trong kind | 3 CP + 1 worker với template của CK-X (certSAN, cổng 6443+i, `kubectl` từ jumphost qua `k8s-api-server`), Calico; làm hỏng manifest apiserver CP2 → kubectl qua LB vẫn chạy ≥ 20/20 lần | Cả hai | Bỏ HA: Q2/Q7 cka-007 chuyển về cluster 1 CP riêng (cần cluster thứ 4 + alias SSH động) |
-| S3 kubeadm upgrade | v1.36.4 → v1.37.0 với phương án A (và B nếu được chọn): preflight, `kubeadm-flags.env` có flag kubelet 1.37 đã bỏ không, etcd 3.6.8 → 3.7.0, Calico v3.33.1 trên 1.36, thời gian, offline | Upgrade CP xong < 8 phút thao tác, chạy được khi chặn Internet | Thử patch-only hoặc đổi câu thành upgrade worker; báo user |
+| S3 kubeadm upgrade | v1.36.4 → v1.37.0 với phương án A (binary đặt sẵn): preflight, `kubeadm-flags.env` có flag kubelet 1.37 đã bỏ không, etcd 3.6.8 → 3.7.0, Calico v3.33.1 trên 1.36, thời gian, offline | Upgrade CP xong < 8 phút thao tác, chạy được khi chặn Internet | Thử patch-only hoặc đổi câu thành upgrade worker; báo user |
 | S4 reset + join | `kubeadm reset -f` + `kubeadm join` thủ công trên node kind; preflight nào fail; `ip_forward=0` có chặn join và mạng pod không; `bridge-nf-call-iptables` có theo netns trên kernel WSL2 không; kubelet có cần arg riêng của kind | Join thành công với lệnh có thể ghi trong đáp án | Cung cấp `JoinConfiguration` mẫu để thí sinh điền token/hash |
 | S5 certificate key | Kiểm key bằng `kubeadm join phase control-plane-prepare download-certs` trong container tạm `kindest/node` trên network `kind` | Key đúng PASS, key sai FAIL | Q10 cka-006 chỉ chấm định dạng (ghi rõ trong plan) |
 | S6 lỗi node/control plane | Vị trí `containerRuntimeEndpoint` của kubelet trong kind v1.37; apiserver với `--etcd-servers` cổng 2380 có thật sự không lên; `kubelet.conf` của worker HA trỏ LB; `curl` có trong node | Lỗi tái hiện được và FAIL ổn định | Đổi sang lỗi dự phòng ghi trong bảng |
@@ -317,29 +317,27 @@ mỗi spike. Báo cáo vào `.spike/exam67/phase0/REPORT-<spike>.md` (không com
 
 ---
 
-## 7. Rủi ro và điểm cần anh quyết định
+## 7. Quyết định (user duyệt 2026-12-21)
 
-1. **Nguồn binary cho kubeadm upgrade (cka-007 Q6).** A: binary v1.37.0 đặt sẵn trong `/opt/k8s-v1.37.0/` của node
-   (offline, ít rủi ro; khác đề thật ở chỗ không dùng `apt`). B: repo apt cục bộ (giống đề thật hơn, phải vendor deb và
-   phụ thuộc, dpkg ghi đè binary của kind). **Đề xuất:** A làm mặc định, thử B trong S3 với time box; dùng B nếu đạt.
-2. **Hướng upgrade v1.36.4 → v1.37.0.** v1.38.0 mới phát hành 2026-12-16 (< 7 ngày) nên không dùng. **Đề xuất:** đồng ý
-   v1.36.4 → v1.37.0; khi blueprint chuyển sang v1.38 (sau ~4–8 tuần) thì cân nhắc v1.37 → v1.38.
-3. **RAM cka-007 (ước tính ≈ 8,3 GiB / limit 10 GB).** Nếu S1 đo > 8,5 GiB: (a) nâng limit `k8s-api-server` lên 12 GB,
-   hoặc (b) `cka-c3` chỉ 3 control plane, chuyển Q1 sang `cka-c3-control-plane3`. **Đề xuất:** (b) trước vì giữ nguyên
-   yêu cầu máy; (a) nếu (b) vẫn vượt.
-4. **cka-007 ước tính ≈ 139 phút làm đủ.** **Đề xuất:** giữ (đề "khó hơn", vẫn đạt được 66%); hoặc bỏ bớt bước phụ
-   (Q7 `leader.txt`, Q10 redirect) nếu anh muốn làm kịp 120 phút.
-5. **CA-5 ở cka-006 (Q10) chỉ ở mức chuẩn bị join control plane.** Nếu S5 không khả thi, certificate key chỉ được kiểm
-   định dạng. HA thật nằm ở cka-007. **Đề xuất:** chấp nhận.
-6. **Câu drain cka-006 Q9 dùng taint NoExecute để cô lập `cka-c1-worker2`.** Đổi lại, các câu c1 khác chỉ có một worker.
-   Phương án khác: thêm worker thứ 3 cho c1 (+≈ 0,45 GiB). **Đề xuất:** dùng taint.
-7. **Alias SSH động.** Không cần cho hai đề này (vẫn `cka-c1..c3`); chỉ mở rộng pattern node (I-5). **Đề xuất:** hoãn.
-8. **CA-2 chỉ có 1 câu trong cả loạt (cka-006 Q6), chỉ phần sysctl.** Swap và kernel module dùng chung kernel host nên
-   không làm câu riêng được trong container. **Đề xuất:** chấp nhận, nhắc trong `answers.md`.
-9. **Không có CSI**: Storage vẫn trên local-path và chấm mức API. **Đề xuất:** chấp nhận; CSI hostpath để đợt sau nếu muốn.
-10. **ingress-nginx đã ngừng bảo trì:** cka-007 chỉ dùng nó cho Ingress nguồn của câu migrate (Q10); cka-006 không có câu Ingress.
-11. **Helm trên jumphost không pin version** (`get-helm-3` lấy bản mới nhất khi build). Ảnh hưởng nhỏ tới Q8/Q9.
-    **Đề xuất:** pin Helm trong một commit riêng ở Phase 1 nếu anh đồng ý.
-12. **Gắn mã năng lực cho `concepts` của cka-005** (blueprint yêu cầu, hiện chưa có). **Đề xuất:** làm ở Phase 6, commit riêng.
-13. **Tên đề:** "CKA Mock Exam 2 – Multi-cluster (KIND)" và "CKA Mock Exam 3 – HA & Upgrade (KIND)",
-    `difficulty`: Hard cho cả hai. Cần anh duyệt.
+1. **Nguồn binary cho kubeadm upgrade (cka-007 Q6): phương án A.** Binary kubeadm/kubelet v1.37.0 đặt sẵn trong
+   `/opt/k8s-v1.37.0/` của node, chạy offline. Không làm repo apt (phương án B) trong đợt này.
+2. **Upgrade v1.36.4 → v1.37.0: đồng ý.** Không dùng v1.38.0 (phát hành 2026-12-16, chưa đủ 7 ngày).
+3. **RAM cka-007 (ước tính ≈ 8,3 GiB): chờ anh xác nhận phương án đã sửa.**
+   - Cluster chỉ tồn tại khi đang thi: `env-setup-kind` tạo khi bắt đầu đề, `env-cleanup` xoá mọi cluster kind khi
+     terminate. Lúc không thi, `kind-cluster` chỉ còn dockerd và 3 registry mirror; image nằm trên disk, không chiếm RAM.
+   - `limits.memory: 10G` của `k8s-api-server` là **trần**, không phải RAM giữ sẵn. Vượt trần trong lúc thi thì kernel
+     OOM-kill process trong container (node, etcd, apiserver) và đề hỏng giữa chừng. Nâng trần không tốn RAM khi không thi.
+   - **Đề xuất mới:** nếu S1 đo peak cka-007 > 8,5 GiB thì nâng trần lên 12 GB (I-7). Chỉ khi máy không đủ commit memory
+     lúc chạy cka-007 (dưới 12 GB trống) mới dùng phương án dự phòng: `cka-c3` bỏ worker, Q1 chuyển sang
+     `cka-c3-control-plane3`.
+4. **cka-007 dài ≈ 139 phút: giữ nguyên.**
+5. **CA-5 ở cka-006 Q10: chấp nhận** (nếu S5 không khả thi, certificate key chỉ chấm định dạng; HA thật ở cka-007).
+6. **Drain cka-006 Q9: dùng taint NoExecute** trên `cka-c1-worker2`.
+7. **Alias SSH động: hoãn.** Chỉ mở rộng pattern node (I-5).
+8. **CA-2 chỉ có cka-006 Q6, phần sysctl: chấp nhận**, nhắc swap và kernel module trong `answers.md`.
+9. **Không có CSI: chấp nhận**, Storage chấm mức API.
+10. **ingress-nginx:** chỉ dùng cho Ingress nguồn của cka-007 Q10.
+11. **Pin Helm trên jumphost** trong commit riêng ở Phase 1.
+12. **Gắn mã năng lực cho `concepts` của cka-005** ở Phase 6, commit riêng.
+13. **Tên đề:** "CKA Mock Exam 2 – Multi-cluster (KIND)" (`cka-006`) và "CKA Mock Exam 3 – HA & Upgrade (KIND)"
+    (`cka-007`), `difficulty`: Hard.
