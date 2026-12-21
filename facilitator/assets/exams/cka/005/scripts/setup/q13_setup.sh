@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx
+        image: nginx:1.27
         ports: [{containerPort: 80}]
         volumeMounts: [{name: page, mountPath: /usr/share/nginx/html/index.html, subPath: index.html}]
       volumes: [{name: page, configMap: {name: app-v1-page}}]
@@ -47,7 +47,7 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx
+        image: nginx:1.27
         ports: [{containerPort: 80}]
         volumeMounts: [{name: page, mountPath: /usr/share/nginx/html/index.html, subPath: index.html}]
       volumes: [{name: page, configMap: {name: app-v2-page}}]

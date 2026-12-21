@@ -44,7 +44,7 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx
+        image: nginx:1.27
         ports: [{containerPort: 80}]
         volumeMounts: [{name: conf, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf}]
       volumes: [{name: conf, configMap: {name: shop-conf}}]
@@ -69,7 +69,7 @@ spec:
     spec:
       containers:
       - name: nginx
-        image: nginx
+        image: nginx:1.27
         ports: [{containerPort: 80}]
         volumeMounts: [{name: conf, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf}]
       volumes: [{name: conf, configMap: {name: blog-conf}}]

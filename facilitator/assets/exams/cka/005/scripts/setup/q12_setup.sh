@@ -8,7 +8,7 @@ kubectl --context cka-c1 create namespace untrusted-client --dry-run=client -o y
 kubectl --context cka-c1 -n np-db delete networkpolicy allow-db-ingress --ignore-not-found=true
 kubectl --context cka-c1 -n np-db delete service db --ignore-not-found=true
 kubectl --context cka-c1 -n np-db delete deployment db --ignore-not-found=true
-kubectl --context cka-c1 -n np-db create deployment db --image=nginx --replicas=1
+kubectl --context cka-c1 -n np-db create deployment db --image=nginx:1.27 --replicas=1
 kubectl --context cka-c1 -n np-db label deployment db app=db --overwrite
 kubectl --context cka-c1 -n np-db expose deployment db --name=db --port=80 --target-port=80
 kubectl --context cka-c1 -n trusted-client delete pod frontend plain --ignore-not-found=true

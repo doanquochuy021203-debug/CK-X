@@ -739,7 +739,7 @@ spec:
                 values: ["hdd"]
       containers:
       - name: batch
-        image: nginx
+        image: nginx:1.27
         env:
         - name: APP_MODE
           valueFrom:
@@ -812,7 +812,7 @@ metadata:
 spec:
   containers:
   - name: app
-    image: nginx
+    image: nginx:1.27
     volumeMounts:
     - name: data
       mountPath: /data
