@@ -39,6 +39,13 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] Docker service is ready and opera
 # docker pull kindest/node:$KIND_DEFAULT_VERSION
 # Pull the pinned KIND node image without delaying readiness for k3d exams.
 (docker pull "$KIND_DEFAULT_VERSION" > /tmp/kindest-node-pull.log 2>&1 || cat /tmp/kindest-node-pull.log) &
+# Older node image for upgrade labs (version v1.36.4) and kind's HA load balancer image (controlPlanes 3).
+# dockerd pulls these, not containerd, so the registry mirrors do not help. kind v0.33.0 checks the LB image
+# with `docker inspect docker.io/envoyproxy/envoy:v1.36.2` (pkg/cluster/internal/loadbalancer/const.go), so tag the digest pull.
+(docker pull "kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed" > /tmp/kindest-node-v1.36.4-pull.log 2>&1 || cat /tmp/kindest-node-v1.36.4-pull.log) &
+(docker pull "envoyproxy/envoy:v1.36.2@sha256:4972515dd9a069b44beb43cebba7851596e72a8c61cd7a7c33d8f48efc5280ba" > /tmp/envoy-lb-pull.log 2>&1 \
+    && docker tag "envoyproxy/envoy@sha256:4972515dd9a069b44beb43cebba7851596e72a8c61cd7a7c33d8f48efc5280ba" docker.io/envoyproxy/envoy:v1.36.2 >> /tmp/envoy-lb-pull.log 2>&1 \
+    || cat /tmp/envoy-lb-pull.log) &
 
 # Registry pull-through mirrors for kind nodes (cache volume lives in /var/lib/docker, which is persisted).
 echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Starting registry mirrors"

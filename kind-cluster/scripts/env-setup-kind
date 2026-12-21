@@ -14,14 +14,19 @@ for i in $(seq 0 $((count - 1))); do
   name=$(jq -r ".[$i].name // empty" "$spec_file"); workers=$(jq -r ".[$i].workers // empty" "$spec_file"); cni=$(jq -r ".[$i].cni // empty" "$spec_file")
   subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file"); port=$((6443 + i))
   if [[ ! "$name" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ || ! "$workers" =~ ^[0-9]+$ || ( "$cni" != calico && "$cni" != none ) ]]; then echo "ERROR: invalid cluster entry at index $i"; exit 2; fi
+  version=$(jq -r ".[$i].version // \"v1.37.0\"" "$spec_file"); cps=$(jq -r ".[$i].controlPlanes // 1" "$spec_file"); upgrade=$(jq -r ".[$i].upgradeTarget // empty" "$spec_file")
+  case "$version" in v1.37.0) image="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5" ;; v1.36.4) image="kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed" ;; *) echo "ERROR: invalid cluster entry at index $i: unsupported version '$version' (v1.37.0 or v1.36.4)"; exit 2 ;; esac
+  [[ "$cps" == 1 || "$cps" == 3 ]] || { echo "ERROR: invalid cluster entry at index $i: controlPlanes must be 1 or 3"; exit 2; }
+  [[ -z "$upgrade" || ( "$upgrade" == v1.37.0 && "$version" == v1.36.4 ) ]] || { echo "ERROR: invalid cluster entry at index $i: upgradeTarget v1.37.0 requires version v1.36.4"; exit 2; }
   if kind get clusters | grep -Fxq "$name"; then echo "Deleting existing kind cluster $name for idempotent recreation"; kind delete cluster --name "$name" || exit 1; fi
-  cfg="/tmp/$name.kind.yaml"; worker_lines=""
-  for n in $(seq 1 "$workers"); do worker_lines+="  - role: worker"$'
-'; done
-  sed -e "s/{{NAME}}/$name/" -e "s/{{PORT}}/$port/" -e "s#{{POD_SUBNET}}#$subnet#" -e '/{{WORKERS}}/d' /opt/ckx/templates/kind-cluster.yaml.tmpl > "$cfg"
-  printf '%s' "$worker_lines" >> "$cfg"
+  cfg="/tmp/$name.kind.yaml"; tmpl=/opt/ckx/templates/kind-cluster.yaml.tmpl; node_lines=""
+  cp_block=$(sed -n -e '/^{{WORKERS}}$/q' -e '/^  - role: control-plane$/,$p' "$tmpl" | sed "s#{{IMAGE}}#$image#")$'\n'
+  for n in $(seq 2 "$cps"); do node_lines+="$cp_block"; done
+  for n in $(seq 1 "$workers"); do node_lines+="  - role: worker"$'\n'; [[ "$version" == v1.37.0 ]] || node_lines+="    image: $image"$'\n'; done
+  sed -e "s/{{NAME}}/$name/" -e "s/{{PORT}}/$port/" -e "s#{{POD_SUBNET}}#$subnet#" -e "s#{{IMAGE}}#$image#" -e '/{{WORKERS}}/d' "$tmpl" > "$cfg"
+  printf '%s' "$node_lines" >> "$cfg"
   ports[$name]=$port; configs+=("$name"); indices+=("$i")
-  echo "Creating $name (workers=$workers cni=$cni subnet=$subnet port=$port)"
+  echo "Creating $name (version=$version controlPlanes=$cps workers=$workers cni=$cni subnet=$subnet port=$port${upgrade:+ upgradeTarget=$upgrade})"
   (kind create cluster --name "$name" --config "$cfg" > "/tmp/$name.create.log" 2>&1) & pids[$name]=$!
 done
 failed=0
@@ -37,12 +42,18 @@ run_addon() { # <cluster> <log-name> <command...>
   phase "$tag" "$name" "$t"
 }
 setup_cluster() { # <cluster> <index>
-  local name="$1" i="$2" ctx="kind-$1" cni subnet addons addon node t attempts
+  local name="$1" i="$2" ctx="kind-$1" cni subnet addons addon node nodes cps upgrade bin k t attempts
   cni=$(jq -r ".[$i].cni" "$spec_file"); subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file")
-  addons=$(jq -r ".[$i].addons[]?" "$spec_file")
+  addons=$(jq -r ".[$i].addons[]?" "$spec_file"); cps=$(jq -r ".[$i].controlPlanes // 1" "$spec_file"); upgrade=$(jq -r ".[$i].upgradeTarget // empty" "$spec_file")
+  nodes=$(kind get nodes --name "$name" | grep -v -- '-external-load-balancer$') # HA clusters list the Envoy LB container too
   t=$(date +%s)
-  for node in $(kind get nodes --name "$name"); do docker cp /opt/ckx/addons/registry-mirror/hosts.toml/. "$node":/etc/containerd/certs.d/ || { echo "ERROR: cannot copy registry mirror hosts.toml into $node"; return 1; }; done
+  for node in $nodes; do docker cp /opt/ckx/addons/registry-mirror/hosts.toml/. "$node":/etc/containerd/certs.d/ || { echo "ERROR: cannot copy registry mirror hosts.toml into $node"; return 1; }; done
   phase mirror-hosts "$name" "$t"
+  if [[ -n "$upgrade" ]]; then
+    t=$(date +%s)
+    for node in $nodes; do docker exec "$node" mkdir -p "/opt/k8s-$upgrade" || return 1; for bin in kubeadm kubelet kubectl; do docker cp "/opt/ckx/k8s/$upgrade/$bin" "$node:/opt/k8s-$upgrade/$bin" || { echo "ERROR: cannot copy $bin $upgrade into $node"; return 1; }; done; docker exec "$node" chmod 0755 "/opt/k8s-$upgrade/kubeadm" "/opt/k8s-$upgrade/kubelet" "/opt/k8s-$upgrade/kubectl" || return 1; done
+    phase upgrade-binaries "$name" "$t"
+  fi
   if [[ "$cni" == calico ]]; then
     sed -e 's|# - name: CALICO_IPV4POOL_CIDR|- name: CALICO_IPV4POOL_CIDR|' -e "s|#   value: \"192.168.0.0/16\"|  value: \"$subnet\"|" /opt/ckx/addons/calico-v3.33.1.yaml > "/tmp/$name.calico.yaml"
     run_addon "$name" calico kubectl --context "$ctx" apply -f "/tmp/$name.calico.yaml" || return 1
@@ -60,7 +71,7 @@ setup_cluster() { # <cluster> <index>
   if grep -Fxq metallb <<< "$addons"; then run_addon "$name" metallb bash /opt/ckx/addons/install-metallb.sh "$ctx" || return 1; fi
   if grep -Fxq ingress-nginx <<< "$addons"; then run_addon "$name" ingress-nginx bash /opt/ckx/addons/install-ingress-nginx.sh "$ctx" || return 1; fi
   if grep -Fxq gateway-api <<< "$addons"; then run_addon "$name" gateway bash /opt/ckx/addons/install-gateway.sh "$ctx" || return 1; fi
-  node="$name-control-plane"; docker cp /opt/ckx/bin/etcdctl "$node":/usr/local/bin/etcdctl && docker cp /opt/ckx/bin/etcdutl "$node":/usr/local/bin/etcdutl || return 1
+  for k in $(seq 1 "$cps"); do node="$name-control-plane"; (( k == 1 )) || node+="$k"; docker cp /opt/ckx/bin/etcdctl "$node":/usr/local/bin/etcdctl && docker cp /opt/ckx/bin/etcdutl "$node":/usr/local/bin/etcdutl || return 1; done
 }
 declare -A setup_pids
 for idx in "${!configs[@]}"; do

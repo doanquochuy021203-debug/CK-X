@@ -9,17 +9,33 @@ RUN apk add --no-cache curl jq bash coreutils
 ARG KIND_VERSION=v0.33.0
 ARG KUBECTL_VERSION=v1.37.0
 ARG ETCD_VERSION=v3.7.3
+ARG UPGRADE_K8S_VERSION=v1.37.0
 
 RUN mkdir -p /opt/ckx/bin \
     && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL -o /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KIND_VERSION/kind-linux-$TARGETARCH" \
     && chmod +x /usr/local/bin/kind \
     && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$TARGETARCH/kubectl" \
+    && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL -o /tmp/kubectl.sha256 "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$TARGETARCH/kubectl.sha256" \
+    && echo "$(cat /tmp/kubectl.sha256)  /usr/local/bin/kubectl" | sha256sum -c - \
+    && rm -f /tmp/kubectl.sha256 \
     && chmod +x /usr/local/bin/kubectl \
     && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL "https://github.com/etcd-io/etcd/releases/download/$ETCD_VERSION/etcd-$ETCD_VERSION-linux-$TARGETARCH.tar.gz" -o /tmp/etcd.tar.gz \
     && tar -xzf /tmp/etcd.tar.gz -C /tmp \
     && install -m 0755 "/tmp/etcd-$ETCD_VERSION-linux-$TARGETARCH/etcdctl" /opt/ckx/bin/etcdctl \
     && install -m 0755 "/tmp/etcd-$ETCD_VERSION-linux-$TARGETARCH/etcdutl" /opt/ckx/bin/etcdutl \
     && rm -rf /tmp/etcd.tar.gz "/tmp/etcd-$ETCD_VERSION-linux-$TARGETARCH"
+
+# kubeadm/kubelet/kubectl for in-exam cluster upgrades; env-setup-kind copies them into
+# /opt/k8s-<version>/ of every node of a cluster with upgradeTarget.
+RUN set -e; mkdir -p "/opt/ckx/k8s/$UPGRADE_K8S_VERSION" && cd "/opt/ckx/k8s/$UPGRADE_K8S_VERSION" \
+    && bins="kubeadm kubelet"; if [ "$UPGRADE_K8S_VERSION" = "$KUBECTL_VERSION" ]; then cp /usr/local/bin/kubectl kubectl; else bins="$bins kubectl"; fi \
+    && for bin in $bins; do \
+         curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL -o "$bin" "https://dl.k8s.io/release/$UPGRADE_K8S_VERSION/bin/linux/$TARGETARCH/$bin" \
+         && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSL -o "$bin.sha256" "https://dl.k8s.io/release/$UPGRADE_K8S_VERSION/bin/linux/$TARGETARCH/$bin.sha256" \
+         && echo "$(cat "$bin.sha256")  $bin" | sha256sum -c - \
+         && rm -f "$bin.sha256" || exit 1; \
+       done \
+    && chmod 0755 kubeadm kubelet kubectl
 
 COPY addons/ /opt/ckx/addons/
 COPY templates/ /opt/ckx/templates/

@@ -17,8 +17,19 @@ quay.io/calico/calico:v3.33.1
 quay.io/calico/third-party-cni-plugins:v3.33.1
 # metrics-server v0.9.1
 registry.k8s.io/metrics-server/metrics-server:v0.9.1
-# Workload images used by exam setup/validation scripts (cka-005)
+# kubeadm upgrade v1.36.4 -> v1.37.0: control plane images pulled by containerd through the registry mirror
+# during `kubeadm upgrade apply` (kubeadm v1.37.0 cmd/kubeadm/app/constants/constants.go DefaultEtcdVersion/CoreDNSVersion/PauseVersion)
+registry.k8s.io/kube-apiserver:v1.37.0
+registry.k8s.io/kube-controller-manager:v1.37.0
+registry.k8s.io/kube-scheduler:v1.37.0
+registry.k8s.io/kube-proxy:v1.37.0
+registry.k8s.io/etcd:3.7.0-0
+registry.k8s.io/coredns/coredns:v1.14.6
+registry.k8s.io/pause:3.10.2
+# Workload images used by exam setup/validation scripts (cka-005, cka-006, cka-007)
 docker.io/library/nginx:1.25
 docker.io/library/nginx:1.27
 docker.io/library/busybox:1.36
 registry.k8s.io/pause:3.10
+# curl (cka-006/cka-007 validators: HTTPS/Gateway checks)
+docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
