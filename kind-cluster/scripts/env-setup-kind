@@ -73,6 +73,12 @@ setup_cluster() { # <cluster> <index>
   t=$(date +%s)
   for node in $nodes; do docker cp /opt/ckx/addons/registry-mirror/hosts.toml/. "$node":/etc/containerd/certs.d/ || { echo "ERROR: cannot copy registry mirror hosts.toml into $node"; return 1; }; done
   phase mirror-hosts "$name" "$t"
+  t=$(date +%s)
+  for node in $nodes; do
+    docker exec "$node" sh -c 'command -v vi >/dev/null && command -v nano >/dev/null || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends vim-tiny nano >/dev/null && rm -rf /var/lib/apt/lists/*)' \
+      || echo "WARNING: failed to install vi/nano on $node (continuing)"
+  done
+  phase editors "$name" "$t"
   if [[ -n "$upgrade" ]]; then
     t=$(date +%s)
     for node in $nodes; do docker exec "$node" mkdir -p "/opt/k8s-$upgrade" || return 1; for bin in kubeadm kubelet kubectl; do docker cp "/opt/ckx/k8s/$upgrade/$bin" "$node:/opt/k8s-$upgrade/$bin" || { echo "ERROR: cannot copy $bin $upgrade into $node"; return 1; }; done; docker exec "$node" chmod 0755 "/opt/k8s-$upgrade/kubeadm" "/opt/k8s-$upgrade/kubelet" "/opt/k8s-$upgrade/kubectl" || return 1; done
