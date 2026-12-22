@@ -1,6 +1,6 @@
 # Kế hoạch: CKA Mock Exam 2 (`cka-006`) và Mock Exam 3 (`cka-007`) trên KIND
 
-> **Trạng thái:** Phase 0–6 hoàn tất; post-Phase-5 regression check cho cka-005 và kind-smoke vẫn đang chờ Windows free commit memory đạt ít nhất 12 GB. Không tính các regression này là đã chạy.
+> **Status:** Phases 0-6 and post-Phase-5 regression complete: `cka-005` untouched 0/100, `kind-smoke` untouched 0/30; both teardown checks clean (2026-12-22).
 > **Phạm vi:** 2 đề CKA mới, mỗi đề 17 câu, 120 phút, đạt 66%, tổng `weightage` = 100, viết tiếng Anh.
 > `cka-006` khó tương đương `cka-005`; `cka-007` khó hơn (nhiều câu nhiều bước, có HA và kubeadm upgrade).
 > **Tuân theo:** `docs/cka-exam-blueprint.md` (format, tỉ trọng ±3, mã năng lực, quy tắc câu phá hoại, mẫu bảng mục 4),
@@ -323,7 +323,7 @@ Báo cáo chi tiết: `.spike/exam67/phase0/REPORT-S1.md` … `REPORT-S10.md` (k
 - Run 2: tạo 582 s; chưa giải 0/100 trong 82 s; Q6 peak 9.12 GiB, partial-run peak 9.33 GiB. Dừng giữa chừng trước khi làm rõ ngưỡng memory cho thời gian chạy.
 - Run 2b sạch với facilitator build mới và trần 12G: tạo 396 s; chưa giải 0/100 trong 82 s; giải 100/100 trong 135 s; teardown sạch. Bộ lấy mẫu RAM bị lỗi/không có dữ liệu nên không có peak cho Run 2b. Warm-up cấu hình **700 s** theo Run 2 (582 × 1.2 = 698.4 s, làm tròn lên).
 - I-7 đã tăng limit k8s-api-server từ 10G lên 12G (`ef1c862`). `76a94c8` retry timeout API Calico tạm thời; `52239c7` parse dấu phân cách `│` của bảng leader etcd v3.7; `1e8cb45` đăng ký cka-007. Sai khác khác: Q2 kiểm tra container đang chạy trên CP2 và cửa sổ ổn định vì mirror Pod cũ vẫn Ready; Q7 mô tả learner etcd thừa là member không gắn với node vì tên rỗng.
-- Regression cka-005 sau Phase 5, và kind-smoke sau `76a94c8`, **vẫn pending** tới khi Windows free commit memory đạt ít nhất 12 GB. Chưa tuyên bố các kiểm tra này hoàn tất.
+- Regression checks completed 2026-12-22: `cka-005` READY 274 s, untouched 0/100 (61 s; all verification steps FAIL), terminate 12 s; `kind-smoke` READY 228 s, untouched 0/30 (10 s; all 3 verification steps FAIL), terminate 6 s. Each teardown left no kind clusters and only 3 registry mirrors.
 
 ### Phase 6 — Tài liệu
 
