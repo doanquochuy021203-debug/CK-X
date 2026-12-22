@@ -145,9 +145,64 @@ Derived from `facilitator/assets/exams/cka/005/assessment.json` (`context`, `con
 
 Points per domain: Troubleshooting 30, Cluster Architecture 25, Services & Networking 20, Workloads & Scheduling + Storage 25 (Q16 8, Q17 17).
 
-Not covered yet (priority for the next mock exams): **CA-2** prepare infrastructure, **CA-3** kubeadm create/manage
-(token, join), **CA-5** highly-available control plane, **WL-4** self-healing primitives (probes, PDB, restart
-policies, drain), and lifecycle work other than etcd for **CA-4** (kubeadm upgrade, cordon/drain). **STO-1/2/3**
-and **WL-2** are only covered inside the large Q17 and deserve their own questions.
+### cka-006: CKA Mock Exam 2 – Multi-cluster (KIND)
+
+Derived from `facilitator/assets/exams/cka/006/assessment.json` (cluster, competency IDs and summed verification `weightage`).
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---:|---|
+| 1 | cka-c2 | TS-1, CA-7 | 6 | Repair a worker kubelet runtime endpoint |
+| 2 | cka-c3 | TS-2 | 6 | Restore a broken kube-apiserver static Pod |
+| 3 | cka-c1 | TS-3 | 5 | Inspect resource metrics and report the busiest analytics container |
+| 4 | cka-c1 | TS-4, WL-4 | 6 | Add a native sidecar to expose application logs from a shared volume |
+| 5 | cka-c2 | TS-5, SN-6 | 7 | Restore CoreDNS name resolution |
+| 6 | cka-c2 | CA-2, CA-3 | 7 | Set node prerequisites and rejoin a reset worker with kubeadm |
+| 7 | cka-c1 | CA-1 | 5 | Configure CSR-based user access to namespaced Pods |
+| 8 | cka-c1 | CA-6, CA-8 | 5 | Upgrade a Helm operator release with its CRD |
+| 9 | cka-c1 | CA-4, WL-4 | 5 | Drain a worker while respecting a PodDisruptionBudget |
+| 10 | cka-c2 | CA-5, CA-3 | 4 | Upload certificates to prepare another control-plane join |
+| 11 | cka-c1 | SN-4 | 6 | Configure weighted and header-matched Gateway API routing |
+| 12 | cka-c1 | SN-3 | 6 | Configure a selectorless Service and EndpointSlice |
+| 13 | cka-c1 | SN-2, SN-1 | 6 | Restrict egress while preserving required Pod connectivity |
+| 14 | cka-c1 | WL-1, WL-2 | 8 | Roll back a Deployment and apply its intended configuration |
+| 15 | cka-c1 | WL-4, WL-5 | 8 | Configure probes and priority for a restarting workload |
+| 16 | cka-c1 | STO-3, STO-2 | 5 | Reuse a retained PV with a replacement claim |
+| 17 | cka-c1 | STO-1 | 5 | Create a default dynamic StorageClass and claim |
+
+Points per domain: Troubleshooting 30, Cluster Architecture 26, Services & Networking 18, Workloads & Scheduling 16, Storage 10 (total 100).
+
+### cka-007: CKA Mock Exam 3 – HA & Upgrade (KIND)
+
+Derived from `facilitator/assets/exams/cka/007/assessment.json` (cluster, competency IDs and summed verification `weightage`).
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---:|---|
+| 1 | cka-c3 | TS-1 | 6 | Repair kubelet on a worker in the HA cluster |
+| 2 | cka-c3 | TS-2, CA-5 | 7 | Recover an apiserver on the second HA control plane |
+| 3 | cka-c1 | TS-3, WL-3 | 6 | Repair CPU-based HPA scaling |
+| 4 | cka-c1 | TS-4 | 5 | Find a restarting container and save its previous logs |
+| 5 | cka-c3 | TS-5, SN-1, SN-3 | 6 | Repair kube-proxy and restore ClusterIP and NodePort reachability |
+| 6 | cka-c2 | CA-4, CA-3 | 8 | Upgrade a v1.36.4 control plane offline to v1.37.0 |
+| 7 | cka-c3 | CA-5, CA-4 | 6 | Remove a stray etcd learner not attached to a node |
+| 8 | cka-c1 | CA-1 | 6 | Configure a scoped ServiceAccount token identity |
+| 9 | cka-c1 | CA-6, CA-8 | 6 | Upgrade a Helm release that installs CRDs |
+| 10 | cka-c1 | SN-4, SN-5 | 7 | Migrate TLS Ingress routing to Gateway API |
+| 11 | cka-c1 | SN-2 | 6 | Apply ingress and egress policy with a port range |
+| 12 | cka-c1 | SN-6 | 6 | Add a CoreDNS rewrite for a service name |
+| 13 | cka-c1 | WL-1 | 5 | Stage a StatefulSet image rollout with a partition |
+| 14 | cka-c1 | WL-5, WL-2 | 5 | Spread a configured Deployment over eligible workers |
+| 15 | cka-c1 | WL-4 | 5 | Configure CronJob retry behaviour and a manual run |
+| 16 | cka-c1 | STO-1, STO-2 | 5 | Enforce single-Pod use of a dynamically provisioned volume |
+| 17 | cka-c1 | STO-3 | 5 | Bind a claim to an existing PV without changing the PV |
+
+Points per domain: Troubleshooting 30, Cluster Architecture 26, Services & Networking 19, Workloads & Scheduling 15, Storage 10 (total 100).
+
+Combined coverage across cka-005, cka-006 and cka-007 is **27/27 competency IDs**. Areas that remain thin:
+
+- **CA-2** appears only in cka-006 Q6, focused on sysctl infrastructure preparation.
+- **CA-7** is covered through CNI/CRI; there is no real CSI driver task.
+- **WL-3** appears in cka-005 Q16 and cka-007 Q3.
+- **SN-5** appears in cka-005 Q14 and cka-007 Q10, which migrates Ingress to Gateway API.
+- **STO-1/2/3** and **WL-2** now have dedicated questions in the later exams, while some coverage remains bundled in cka-005 Q17.
 
 Update this section whenever a CKA lab is added or changed.

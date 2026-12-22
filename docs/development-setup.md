@@ -9,7 +9,7 @@ This document provides step-by-step instructions for setting up and running the 
 - **CPU**: 4+ cores recommended (minimum 2 cores)
 - **RAM** (memory given to Docker):
   - k3d labs: 8GB minimum, 16GB recommended
-  - KIND multi-cluster labs (for example `cka-005`): 16GB minimum, 24GB recommended. See [Memory requirements for KIND labs](#memory-requirements-for-kind-labs)
+  - KIND multi-cluster labs (for example `cka-005`, `cka-006` and `cka-007`): 16GB minimum, 24GB recommended. See [Memory requirements for KIND labs](#memory-requirements-for-kind-labs)
 - **Storage**: 20GB free space
 
 ### Required Software
@@ -147,13 +147,13 @@ k8s-api-server:
     resources:
       limits:
         cpus: "4"
-        memory: 10G
+        memory: 12G
 ```
 
 The container runs its own Docker daemon. Each lab chooses the engine in its `config.json`:
 
 - **k3d** (default): `env-setup` creates one k3s cluster named `cluster`; its API is served on port 6443.
-- **KIND** (`"engine": "kind"`): `env-setup-kind` creates every cluster listed in `clusters` in parallel from the pinned `kindest/node:v1.37.0` image, installs Calico and the requested addons, and writes `/home/candidate/.kube/<cluster>.kubeconfig` plus a merged `/home/candidate/.kube/kubeconfig`. Cluster `i` serves its API on port `6443+i`.
+- **KIND** (`"engine": "kind"`): `env-setup-kind` creates every cluster listed in `clusters` in parallel. Nodes default to `kindest/node:v1.37.0`; `v1.36.4` is supported for upgrade labs. `controlPlanes: 3` makes an HA control plane, and `upgradeTarget: "v1.37.0"` preloads the offline upgrade binaries in `/opt/k8s-v1.37.0/`. It installs Calico and requested addons, then writes `/home/candidate/.kube/<cluster>.kubeconfig` plus a merged `/home/candidate/.kube/kubeconfig`. Cluster `i` serves its API on port `6443+i`.
 
 At exam end `env-cleanup` deletes the k3d cluster and every KIND cluster and removes the kubeconfig files.
 
@@ -183,11 +183,11 @@ The facilitator service handles backend operations and communicates with the Kub
 
 ## Memory Requirements for KIND Labs
 
-Measured peak memory of the `kind-cluster` container during warm-up: 5.72 GiB for `cka-005` (3 clusters, 6 nodes, empty image cache), 5.62 GiB for `cka-005` with a warm cache, 5.15 GiB for `kind-smoke` (2 clusters, 5 nodes). The k3d lab `cka-002` peaked at 1.71 GiB. The `kind-cluster` container is capped at 10 GB; the other services have about 4 GB of memory limits in total (the jumphost has none).
+Measured peak memory of the `kind-cluster` container: 5.72 GiB for `cka-005` (3 clusters, 6 nodes, empty image cache), 5.62 GiB for `cka-005` with a warm cache, and 5.15 GiB for `kind-smoke` (2 clusters, 5 nodes). `cka-006` (7 nodes) peaked at 7.92 GiB during warm-up and 8.54 GiB solved. `cka-007` (9 nodes plus 1 load balancer) peaked at 9.12–9.22 GiB during the upgrade and 9.50 GiB over the full solved Run 1. The clean Run 2b passed, but its memory sampler output was unusable. The k3d lab `cka-002` peaked at 1.71 GiB. The `kind-cluster` container limit is 12 GB; the other services have about 4 GB of memory limits in total (the jumphost has none).
 
 - Give Docker at least **16 GB** for KIND labs; **24 GB** is recommended. On Docker Desktop with WSL2 this is the WSL2 VM memory (`memory=` in `%UserProfile%\.wslconfig`).
 - **Windows: keep enough pagefile.** The WSL2 VM takes its memory from the Windows commit limit (physical RAM + pagefile), not from free RAM only. When the commit limit is exhausted, the VM can fail with `VirtualAlloc commit failed`, which stops every container, including the running exam.
-  - Check free commit before starting a KIND lab and keep at least 12 GB free:
+  - Before creating a KIND lab, check free commit and keep at least 12 GB free:
 
     ```powershell
     $o = Get-CimInstance Win32_OperatingSystem
@@ -201,7 +201,7 @@ Measured peak memory of the `kind-cluster` container during warm-up: 5.72 GiB fo
 KIND nodes pull images through registry pull-through mirrors that run inside `k8s-api-server`:
 
 - Three `registry:3.1.3` containers (`ckx-mirror-docker`, `ckx-mirror-k8s`, `ckx-mirror-quay`) proxy docker.io, registry.k8s.io and quay.io and share the cache volume `ckx-registry-cache`. Every KIND node gets `hosts.toml` files that point containerd at them.
-- At container start the entrypoint pulls the pinned `kindest/node` image, starts the mirrors and prefetches every image in `kind-cluster/addons/images.txt` in the background (log: `/var/log/ckx-prefetch.log` in `kind-cluster`).
+- At container start the entrypoint pulls the pinned `kindest/node:v1.37.0` image, and starts background pulls for `kindest/node:v1.36.4` and `envoyproxy/envoy:v1.36.2` (the HA load balancer). It starts the mirrors and then prefetches every image in `kind-cluster/addons/images.txt` in the background (log: `/var/log/ckx-prefetch.log` in `kind-cluster`). That 24-image list includes the seven v1.37.0 control-plane images needed by the offline upgrade and `curlimages/curl` used by HTTPS validators.
 - The nested Docker data, including `kindest/node`, the mirrors and their cache, lives in the `kind-docker-data` volume (`/var/lib/docker`), so it survives container restarts and exam cleanup. `docker compose down -v` deletes it, and the next KIND exam starts cold again.
 
 The first KIND exam after creating the volume is cold: images come from the Internet through the mirrors. Later exams are served from the cache. Measured warm-up (exam creation to `READY` through the facilitator API, polled every 15 s):
@@ -209,13 +209,15 @@ The first KIND exam after creating the volume is cold: images come from the Inte
 | Lab | Engine | Warm-up |
 | --- | --- | --- |
 | `cka-005` (3 clusters, 6 nodes) | KIND | 356 s with an empty cache; 258 s and 274 s with a warm cache |
+| `cka-006` (3 clusters, 7 nodes) | KIND | 457 s measured; configured warm-up 550 s |
+| `cka-007` (3 clusters, 9 nodes + 1 LB) | KIND | 550 s Run 1, 582 s Run 2, 396 s clean Run 2b; configured warm-up 700 s |
 | `kind-smoke` (2 clusters, 5 nodes) | KIND | 245 s, 228 s, 229 s |
 | `cka-002` | k3d | 42 s, 62 s, 46 s |
 | `cka-003` | k3d | 61 s, 76 s |
 | `cka-004` | k3d | 76 s, 46 s |
 | `ckad-001` | k3d | 31 s, 46 s |
 
-`warmUpTimeInSeconds` in `labs.json` is set above these values (`cka-005`: 430 s, the cold warm-up plus 20%; `kind-smoke`: 420 s).
+`warmUpTimeInSeconds` in `labs.json` is set above these values (`cka-005`: 430 s, the cold warm-up plus 20%; `kind-smoke`: 420 s; `cka-006`: 550 s; `cka-007`: 700 s, based on the 582 s measured run plus 20%).
 
 ## Development Workflow
 
@@ -293,7 +295,7 @@ docker compose restart k8s-api-server
 
 ### 4. Resource Constraints
 
-If your system cannot handle the resource requirements, adjust the limits in `docker-compose.yaml`. KIND labs need the `k8s-api-server` limit of 10G; see [Memory requirements for KIND labs](#memory-requirements-for-kind-labs).
+If your system cannot handle the resource requirements, adjust the limits in `docker-compose.yaml`. KIND labs use the `k8s-api-server` limit of 12G; see [Memory requirements for KIND labs](#memory-requirements-for-kind-labs).
 
 
 
@@ -334,4 +336,4 @@ volumes:
 - [Kubernetes Documentation](https://kubernetes.io/docs/)
 - [k3d Documentation](https://k3d.io/)
 - [KIND Documentation](https://kind.sigs.k8s.io/)
-- [VNC Documentation](https://www.realvnc.com/en/connect/docs/) 
+- [VNC Documentation](https://www.realvnc.com/en/connect/docs/)

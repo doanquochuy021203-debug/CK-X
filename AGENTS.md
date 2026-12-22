@@ -52,12 +52,14 @@ Exam assets live at `facilitator/assets/exams/<category>/<id>/`:
 Each lab picks its engine in `config.json`; labs without `engine` use k3d, so older labs are unchanged.
 
 - **k3d** (default): one k3s cluster `cluster` with `workerNodes` agents, created by `kind-cluster/scripts/env-setup`. No SSH into nodes, no kubelet/systemd, no etcd (k3s uses SQLite).
-- **KIND** (`"engine": "kind"` plus a `clusters` array): kubeadm clusters created in parallel by `kind-cluster/scripts/env-setup-kind` inside `k8s-api-server` (container `kind-cluster`). Pinned to `kindest/node:v1.37.0`, Calico v3.33.1, and the addons vendored in `kind-cluster/addons/` (see its README). Flow: facilitator `validateExamConfig` -> `prepare-exam-env <n> <examId> kind <clustersB64>` on the jumphost -> `env-setup-kind <clustersB64>`.
+- **KIND** (`"engine": "kind"` plus a `clusters` array): kubeadm clusters created in parallel by `kind-cluster/scripts/env-setup-kind` inside `k8s-api-server` (container `kind-cluster`). Nodes default to `kindest/node:v1.37.0`; `version: "v1.36.4"` is also supported, with `upgradeTarget: "v1.37.0"` placing offline kubeadm, kubelet and kubectl in `/opt/k8s-v1.37.0/`. `controlPlanes: 3` creates an HA control plane. `etcdctl` and `etcdutl` are installed on every control-plane node, named `cka-*-control-plane`, including numbered nodes. Calico v3.33.1 and addons are vendored in `kind-cluster/addons/` (see its README). Flow: facilitator `validateExamConfig` -> `prepare-exam-env <n> <examId> kind <clustersB64>` on the jumphost -> `env-setup-kind <clustersB64>`.
 - KIND kubeconfigs are written to the shared `kube-config` volume: `/home/candidate/.kube/<cluster>.kubeconfig` per cluster and the merged `/home/candidate/.kube/kubeconfig` (context name = cluster name, current context = first cluster).
 - `env-cleanup` deletes k3d and every kind cluster; it keeps the pinned `kindest/node` image, the registry mirrors and their cache.
 - Schema, naming rules and script conventions for KIND labs: `docs/how-to-add-new-labs.md` ("KIND multi-cluster labs").
 
 ### `ckx-node` (jumphost helper, KIND only)
+
+Jumphost node SSH aliases match `cka-*-control-plane*`, including HA nodes such as `cka-c3-control-plane2`.
 
 `ckx-node <node> ...` runs a command inside a KIND node container (`ssh k8s-api-server docker exec -i <node> bash -l`), keeps the exit code and rejects invalid node names. Three modes:
 

@@ -270,7 +270,7 @@ Static checks (`bash -n`, ShellCheck, valid JSON) are not enough: run the lab li
 
 ## KIND multi-cluster labs
 
-Set `"engine": "kind"` to run a lab on one or more kubeadm clusters created with KIND inside the `k8s-api-server` container. Every node uses the pinned image `kindest/node:v1.37.0`. Labs without `engine` keep running on k3d.
+Set `"engine": "kind"` to run a lab on one or more kubeadm clusters created with KIND inside the `k8s-api-server` container. Clusters default to the pinned `kindest/node:v1.37.0` image; a cluster may instead start at v1.36.4 for an offline upgrade task. Labs without `engine` keep running on k3d.
 
 ### `config.json`
 
@@ -300,15 +300,20 @@ Set `"engine": "kind"` to run a lab on one or more kubeadm clusters created with
 - `cni` (required): `calico` installs Calico v3.33.1 with the cluster's pod subnet and waits up to 300 s for all nodes to be Ready. `none` installs no CNI, so the nodes stay `NotReady` (for "install a CNI" tasks).
 - `addons` (optional): any of `metrics-server`, `metallb`, `ingress-nginx`, `gateway-api`. They are installed in that order whatever the array order is. Unknown names are logged as a warning and skipped. All clusters share the Docker network `kind`, so `metallb` may be requested on one cluster only; setup fails otherwise.
 - `podSubnet` (optional): defaults to `10.(244+index).0.0/16`.
+- `version` (optional): `v1.37.0` by default; `v1.36.4` is also supported. The pinned node image is selected for every node in the cluster.
+- `controlPlanes` (optional): `1` by default; `3` creates an HA control plane. KIND names its nodes `<cluster>-control-plane`, `<cluster>-control-plane2` and `<cluster>-control-plane3`; the three API servers use the Envoy load balancer.
+- `upgradeTarget` (optional): only supported as `v1.37.0` when `version` is `v1.36.4`. Setup places offline `kubeadm`, `kubelet` and `kubectl` binaries in `/opt/k8s-v1.37.0/` on every node in that cluster.
 
 `workerNodes` is still read by the facilitator, but the KIND topology comes only from `clusters`. Cluster `i` (0-based) serves its API at `https://k8s-api-server:<6443+i>`.
 
-Resource profiles (peak memory of the `kind-cluster` container, measured during warm-up; its compose limit is 10 GB):
+Resource profiles (peak memory of the `kind-cluster` container; its compose limit is 12 GB):
 
 | Profile | Layout | Nodes | Peak memory |
 | --- | --- | --- | --- |
 | Full (default, `cka-005`) | as in the example above | 6 | 5.72 GiB (empty image cache), 5.62 GiB (warm cache) |
 | `kind-smoke` | `cka-c1` 2 workers with all four addons, `cka-c2` 1 worker with metrics-server | 5 | 5.15 GiB |
+| `cka-006` | 3 clusters; 1 CP + 2 workers + 4 addons, 1 CP + 2 workers + metrics-server, 1 CP | 7 | 7.92 GiB warm-up; 8.54 GiB solved |
+| `cka-007` | 3 clusters; 1 CP + 2 workers + 4 addons, 1 CP + 1 worker (v1.36.4 upgrade), 3 CP + 1 worker + Envoy LB | 9 nodes + 1 LB | 9.12–9.22 GiB during upgrade; 9.50 GiB full solved (Run 1) |
 | Lite | Full without `cka-c3`, `cka-c1` with 1 worker | 4 | not measured |
 
 Plan the Docker memory as described in [Development Setup](development-setup.md#memory-requirements-for-kind-labs).
@@ -328,13 +333,13 @@ The question panel then shows two lines: `ssh cka-c2` ("Solve this question on i
 | Item | Value |
 | --- | --- |
 | Kube context | `<cluster>` in the merged `/home/candidate/.kube/kubeconfig` (current context = first cluster); one file per cluster at `/home/candidate/.kube/<cluster>.kubeconfig` |
-| Node names | `<cluster>-control-plane`, `<cluster>-worker`, `<cluster>-worker2`, ... |
+| Node names | `<cluster>-control-plane{,2,3}` (as configured), `<cluster>-worker`, `<cluster>-worker2`, ... |
 | Pod subnet | `cka-c1` `10.244.0.0/16`, `cka-c2` `10.245.0.0/16`, `cka-c3` `10.246.0.0/16` (by index) |
 | IngressClass | `nginx` (ingress-nginx controller-v1.14.2, not the default class; controller on the control-plane node, Service type `NodePort`) |
 | GatewayClass | `envoy` (Envoy Gateway v1.10.1, Gateway API v1.6.1 standard CRDs); Gateway Services get an IP from MetalLB when `metallb` is on the same cluster |
 | MetalLB | pool and advertisement `ckx-pool`, the last 31 addresses of the `kind` network |
 | StorageClass | `standard` (kind default, `rancher.io/local-path`) |
-| etcd tools | `etcdctl` and `etcdutl` v3.7.3 in `/usr/local/bin` of every `<cluster>-control-plane` |
+| etcd tools | `etcdctl` and `etcdutl` v3.7.3 in `/usr/local/bin` of every control-plane node |
 
 `standard` does not resize volumes. With `allowVolumeExpansion: true` the API accepts a larger `spec.resources.requests.storage`, but `status.capacity` and the PV keep the old size. Grade PVC resize tasks at API level only (PVC `Bound`, `allowVolumeExpansion: true`, requested size).
 
@@ -343,9 +348,9 @@ The question panel then shows two lines: `ssh cka-c2` ("Solve this question on i
 On the jumphost:
 
 - `ssh cka-c1` (also `cka-c2`, `cka-c3`) opens a shell with `KUBECONFIG` set to that cluster; the prompt shows `candidate@cka-c1`.
-- `ssh <cluster>-control-plane` / `ssh <cluster>-worker[N]` opens `bash -l` inside the node container, with `systemctl`, `journalctl`, `crictl` and `/etc/kubernetes/manifests`.
+- `ssh <cluster>-control-plane`, `ssh <cluster>-control-plane2`, `ssh <cluster>-control-plane3` (when present), or `ssh <cluster>-worker[N]` opens `bash -l` inside the node container, with `systemctl`, `journalctl`, `crictl` and `/etc/kubernetes/manifests`.
 
-These aliases are hardcoded in `jumphost/Dockerfile`: cluster aliases exist only for `cka-c1`, `cka-c2`, `cka-c3`, and node aliases match `cka-*-control-plane` and `cka-*-worker*`. Use these cluster names, or extend the SSH config, if candidates must SSH. Both alias types use `RemoteCommand`, so they are interactive only: `ssh cka-c1 kubectl get nodes` is refused. Scripts must not use them.
+These aliases are hardcoded in `jumphost/Dockerfile`: cluster aliases exist only for `cka-c1`, `cka-c2`, `cka-c3`, and node aliases match `cka-*-control-plane*` and `cka-*-worker*`, including HA control-plane suffixes. Use these cluster names, or extend the SSH config, if candidates must SSH. Both alias types use `RemoteCommand`, so they are interactive only: `ssh cka-c1 kubectl get nodes` is refused. Scripts must not use them.
 
 ### `ckx-node`
 
@@ -383,7 +388,7 @@ For every question, live on the real engine:
 
 Then for the whole exam: the untouched exam grades 0/100 and the fully solved exam grades 100/100 through the facilitator API.
 
-Traps found during the live runs of `cka-003`, `cka-004` and `cka-005`:
+Traps found during the live runs of `cka-003` through `cka-007`:
 
 - **Default state passes by accident.** Checks that only test for absence or a default value pass before solving: on `cka-005` the Q7 markers, Q8 RBAC denials and the Q12 NetworkPolicy allow check all passed on the untouched cluster, and the untouched `cka-004` scored 9/100 because Q4's setup created the secret Q3 asks the candidate to create. Pair every negative check with a positive one that needs the fix.
 - **Transient Ready.** A broken `kube-controller-manager` (cka-005 Q3) is Ready until it tries to become leader, then restarts. Require readiness to hold for a period (Q3 checks that the container ID and restart count stay the same for 45 s).
@@ -392,6 +397,10 @@ Traps found during the live runs of `cka-003`, `cka-004` and `cka-005`:
 - `kubectl auth can-i` exits 1 when it prints `no`, so `$(kubectl auth can-i ... || echo no)` yields `no no`.
 - A brand-new pod can probe a NetworkPolicy before the CNI applies it; retry with a bounded wait.
 - `nslookup` output differs between busybox versions (`Address 1: <ip>` vs `Address: <ip>`); accept both.
+- etcd v3.7's member table uses the box-drawing vertical separator `│`; parsers must handle it rather than assuming ASCII `|`.
+- A stale mirror Pod can stay Ready after the kube-apiserver on an HA control-plane node is broken. Check the running container and API stability over a window instead of trusting mirror-Pod status alone.
+- GNU `timeout` cannot invoke a shell function directly; run an executable such as `kubectl` or invoke a shell explicitly.
+- Applying the large Calico manifest can hit transient API timeouts; retry recognized transient failures with a small bounded retry count.
 
 ## Contribution Process
 
@@ -400,4 +409,4 @@ Traps found during the live runs of `cka-003`, `cka-004` and `cka-005`:
 3. Test thoroughly
 4. Submit a pull request with a description of your lab
 
-Thank you for contributing to the CK-X community! 
+Thank you for contributing to the CK-X community!

@@ -9,7 +9,7 @@ Layout: `<addon>/<version>/` holds the vendored upstream manifests and a `SOURCE
 | Gateway API CRDs v1.6.1 (standard channel) | `gateway-api/v1.6.1/` | `standard-install.yaml` |
 | Envoy Gateway v1.10.1 | `envoy-gateway/v1.10.1/` | `install.yaml`, `envoy-gateway-crds.yaml` |
 
-`images.txt` lists every image the manifests (and Envoy Gateway's built-in defaults) reference. All are on docker.io, registry.k8s.io or quay.io.
+`images.txt` lists every image the manifests (and Envoy Gateway's built-in defaults) reference, along with the images needed by exam workloads and validators. Besides addon images, it includes the seven v1.37.0 control-plane images that the v1.36.4-to-v1.37.0 offline kubeadm upgrade pulls through containerd, plus pinned workload and validator images such as nginx, busybox, pause and curlimages/curl. All listed images are on docker.io, registry.k8s.io or quay.io and are prefetched through the registry mirrors.
 
 Recommended order: Calico, metrics-server, MetalLB, ingress-nginx, Gateway. Install MetalLB before Gateway: Envoy Gateway creates a LoadBalancer Service per Gateway, which needs MetalLB for an EXTERNAL-IP. Without MetalLB, GatewayClass `envoy` still becomes Accepted but Gateway Services stay `<pending>`; install-gateway.sh prints a warning in that case.
 

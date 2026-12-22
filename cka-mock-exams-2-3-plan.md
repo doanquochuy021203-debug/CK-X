@@ -1,6 +1,6 @@
 # Kế hoạch: CKA Mock Exam 2 (`cka-006`) và Mock Exam 3 (`cka-007`) trên KIND
 
-> **Trạng thái:** Plan đã duyệt toàn bộ (mục 7). Phase 0 xong (mọi spike đạt, xem "Kết quả Phase 0"); đang Phase 1.
+> **Trạng thái:** Phase 0–6 hoàn tất; post-Phase-5 regression check cho cka-005 và kind-smoke vẫn đang chờ Windows free commit memory đạt ít nhất 12 GB. Không tính các regression này là đã chạy.
 > **Phạm vi:** 2 đề CKA mới, mỗi đề 17 câu, 120 phút, đạt 66%, tổng `weightage` = 100, viết tiếng Anh.
 > `cka-006` khó tương đương `cka-005`; `cka-007` khó hơn (nhiều câu nhiều bước, có HA và kubeadm upgrade).
 > **Tuân theo:** `docs/cka-exam-blueprint.md` (format, tỉ trọng ±3, mã năng lực, quy tắc câu phá hoại, mẫu bảng mục 4),
@@ -304,11 +304,26 @@ Báo cáo chi tiết: `.spike/exam67/phase0/REPORT-S1.md` … `REPORT-S10.md` (k
 - Sau terminate: `docker exec kind-cluster kind get clusters` rỗng.
 - **Tiêu chí đạt:** đủ các điểm trên; sửa lỗi thì commit `fix(cka-006): ...`; đăng ký `labs.json`.
 
+### Kết quả Phase 3 — cka-006
+
+- Run 2 sạch: tạo đề 457 s; warm-up peak 7.92 GiB, peak khi đã giải 8.54 GiB; đề chưa giải 0/100 (81 s), đã giải 100/100 (173 s), terminate sạch. Warm-up cấu hình **550 s** (457 × 1.2, làm tròn lên).
+- Ba cluster, 7 node v1.37.0: cka-c1 có 1 CP + 2 worker + 4 addon; cka-c2 có 1 CP + 2 worker + metrics-server; cka-c3 có 1 CP. Run 1 tạo 396 s.
+- Sai khác so với plan: Q6 chấm giá trị sysctl và file `/etc/sysctl.d` vì Calico vẫn cho pod networking chạy khi `ip_forward=0`; Q13 dùng busybox `httpd` thay `nc`; Q14 mount ConfigMap tại `/etc/profile-config` vì nginx có file `/etc/profile`. Q2 chờ ổn định sau một lần apiserver restart; Q14 gọi kubectl trực tiếp vì `timeout` không chạy shell function.
+
 ### Phase 4 — Viết đề cka-007 (như Phase 2)
 
 ### Phase 5 — Chạy thật cka-007 (như Phase 3)
 
 - Thêm: Q6 chạy trên đề mới mỗi lần (không hạ version được); đo peak RAM lúc upgrade; kiểm tra lại cka-005 0/100 sau khi xong.
+
+### Kết quả Phase 5 — cka-007
+
+- Topology gồm 3 cluster, 9 node + 1 Envoy LB: cka-c1 (1 CP + 2 worker + 4 addon, v1.37.0), cka-c2 (1 CP + 1 worker, v1.36.4, upgradeTarget v1.37.0), cka-c3 (3 CP + 1 worker, v1.37.0).
+- Run 1: tạo 550 s; chưa giải 0/100 trong 82 s; giải 100/100 trong 133 s; peak Q6 upgrade 9.22 GiB, full run 9.50 GiB; 24 image prefetch OK, 0 failed; teardown sạch.
+- Run 2: tạo 582 s; chưa giải 0/100 trong 82 s; Q6 peak 9.12 GiB, partial-run peak 9.33 GiB. Dừng giữa chừng trước khi làm rõ ngưỡng memory cho thời gian chạy.
+- Run 2b sạch với facilitator build mới và trần 12G: tạo 396 s; chưa giải 0/100 trong 82 s; giải 100/100 trong 135 s; teardown sạch. Bộ lấy mẫu RAM bị lỗi/không có dữ liệu nên không có peak cho Run 2b. Warm-up cấu hình **700 s** theo Run 2 (582 × 1.2 = 698.4 s, làm tròn lên).
+- I-7 đã tăng limit k8s-api-server từ 10G lên 12G (`ef1c862`). `76a94c8` retry timeout API Calico tạm thời; `52239c7` parse dấu phân cách `│` của bảng leader etcd v3.7; `1e8cb45` đăng ký cka-007. Sai khác khác: Q2 kiểm tra container đang chạy trên CP2 và cửa sổ ổn định vì mirror Pod cũ vẫn Ready; Q7 mô tả learner etcd thừa là member không gắn với node vì tên rỗng.
+- Regression cka-005 sau Phase 5, và kind-smoke sau `76a94c8`, **vẫn pending** tới khi Windows free commit memory đạt ít nhất 12 GB. Chưa tuyên bố các kiểm tra này hoàn tất.
 
 ### Phase 6 — Tài liệu
 
@@ -316,6 +331,7 @@ Báo cáo chi tiết: `.spike/exam67/phase0/REPORT-S1.md` … `REPORT-S10.md` (k
 - `docs/how-to-add-new-labs.md` (field mới, HA, upgrade, bảng RAM), `AGENTS.md`, `docs/development-setup.md`,
   `README.md` (dòng về đề mới); cập nhật plan này với kết quả đo.
 - **Tiêu chí đạt:** tài liệu khớp code; `labs.json` có 2 đề với mô tả đúng nội dung.
+- **Kết quả:** blueprint có hai bảng 17 câu và tổng domain đúng; guide KIND, AGENTS.md, development setup, addon README, README và plan được cập nhật theo code và số đo. `labs.json` hợp lệ, mô tả cka-006/007 khớp nội dung và warm-up lần lượt 550/700 s. `npm test` đạt 3/3 suites, 22/22 tests.
 
 ---
 
