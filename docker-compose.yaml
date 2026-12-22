@@ -159,7 +159,7 @@ services:
       resources:
         limits:
           cpus: "4"
-          memory: 10G
+          memory: 12G
         reservations:
           cpus: "1"
           memory: 2G
