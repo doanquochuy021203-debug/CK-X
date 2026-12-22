@@ -3,59 +3,171 @@
  * Handles question display and navigation
  */
 
+// Escape HTML special characters so literal angle brackets (e.g. <unknown>, <html>) render as text
+function escapeHtml(str) {
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
 // Process question content to improve formatting and highlighting
 function processQuestionContent(content) {
-    // First, preserve existing HTML formatting
-    let processedContent = content;
-    
-    // Add highlighting to text in single quotes that isn't already styled
-    processedContent = processedContent.replace(
-        /`([^`]+)`/g, 
-        function(match, text) {
-            // Skip if already inside an HTML tag or existing styled element
-            if (match.match(/<.*>/) || 
-                match.includes('class="code"') || 
-                match.includes('class="highlight"')) {
-                return match;
-            }
-            return `<span class="inline-code">${text}</span>`;
+    if (!content) return '';
+
+    const normalized = content.replace(/\r\n/g, '\n');
+
+    // 1. Extract fenced code blocks before inline parsing / line splitting
+    const codeBlocks = [];
+    const withPlaceholders = normalized.replace(
+        /^[ \t]*```[a-zA-Z0-9_-]*[ \t]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm,
+        (_, rawBody) => {
+            const trimmedEnd = rawBody.replace(/\n$/, '');
+            const rawLines = trimmedEnd.split('\n');
+            const nonEmpty = rawLines.filter((l) => l.trim().length > 0);
+            const minIndent = nonEmpty.length
+                ? Math.min(...nonEmpty.map((l) => (l.match(/^[ \t]*/) || [''])[0].length))
+                : 0;
+            const dedented = rawLines
+                .map((l) => (l.length >= minIndent ? l.slice(minIndent) : l))
+                .join('\n');
+            const idx = codeBlocks.length;
+            codeBlocks.push(`<pre class="code-block" title="Click to copy"><code>${escapeHtml(dedented)}</code></pre>`);
+            return `\n@@CODEBLOCK_${idx}@@\n`;
         }
     );
-    
-    // Style inline code with backticks if not already styled
-    processedContent = processedContent.replace(
-        /`([^`]+)`/g, 
-        '<code class="bg-light px-1 rounded">$1</code>'
-    );
-    
-    // Style bold text
-    processedContent = processedContent.replace(
-        /\*\*([^*]+)\*\*/g, 
-        '<strong>$1</strong>'
-    );
-    
-    // Style italic text
-    processedContent = processedContent.replace(
-        /\*([^*]+)\*/g, 
-        '<em>$1</em>'
-    );
-    
-    // Convert literal newline characters to HTML line breaks
-    processedContent = processedContent.replace(/\n/g, '<br>');
-    
-    // Ensure paragraphs have proper spacing and line breaks
-    processedContent = processedContent.replace(
-        /<\/p><p>/g, 
-        '</p>\n<p>'
-    );
-    
-    // Add more spacing between list items
-    processedContent = processedContent.replace(
-        /<\/li><li>/g, 
-        '</li>\n<li>'
-    );
-    
-    return processedContent;
+
+    // 2. Inline formatter: escape HTML first, stash inline code before bold/italic
+    const formatInline = (text) => {
+        let s = escapeHtml(text);
+        const inlines = [];
+        s = s.replace(/`([^`]+)`/g, (_, code) => {
+            const idx = inlines.length;
+            inlines.push(`<span class="inline-code" title="Click to copy">${code}</span>`);
+            return `@@INLINE_${idx}@@`;
+        });
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/(^|[^*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?!\*)/g, '$1<em>$2</em>');
+        s = s.replace(/@@INLINE_(\d+)@@/g, (_, idx) => inlines[Number(idx)]);
+        return s;
+    };
+
+    // 3. Parse lines into structured HTML blocks
+    const lines = withPlaceholders.split('\n');
+    const html = [];
+    let listType = null; // null | 'ol' | 'ul'
+    let liOpen = false;
+    let subUlOpen = false;
+
+    const closeSubUl = () => {
+        if (subUlOpen) {
+            html.push('</ul>');
+            subUlOpen = false;
+        }
+    };
+
+    const closeLi = () => {
+        closeSubUl();
+        if (liOpen) {
+            html.push('</li>');
+            liOpen = false;
+        }
+    };
+
+    const closeList = () => {
+        closeLi();
+        if (listType) {
+            html.push(listType === 'ol' ? '</ol>' : '</ul>');
+            listType = null;
+        }
+    };
+
+    const nextNonEmptyLine = (start) => {
+        for (let j = start; j < lines.length; j++) {
+            if (lines[j].trim().length > 0) return lines[j];
+        }
+        return null;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+        const rawLine = lines[i];
+        const trimmed = rawLine.trim();
+
+        if (!trimmed) {
+            const next = nextNonEmptyLine(i + 1);
+            if (!next) {
+                closeList();
+                continue;
+            }
+            const nextTrim = next.trim();
+            const continuesSameList =
+                (listType === 'ol' && /^\s*\d+\.\s+/.test(next)) ||
+                (listType === 'ul' && /^[-*]\s+/.test(nextTrim));
+            const belongsToOpenLi =
+                liOpen && (/^[ \t]{2,}[-*]\s+/.test(next) || /^@@CODEBLOCK_\d+@@$/.test(nextTrim));
+            if (!continuesSameList && !belongsToOpenLi) {
+                closeList();
+            }
+            continue;
+        }
+
+        const cbMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+        if (cbMatch) {
+            closeSubUl();
+            const blockHtml = codeBlocks[Number(cbMatch[1])];
+            if (liOpen) {
+                html.push(blockHtml);
+            } else {
+                closeList();
+                html.push(blockHtml);
+            }
+            continue;
+        }
+
+        const subBulletMatch = rawLine.match(/^[ \t]{2,}[-*]\s+(.*)$/);
+        if (subBulletMatch && liOpen) {
+            if (!subUlOpen) {
+                html.push('<ul>');
+                subUlOpen = true;
+            }
+            html.push(`<li>${formatInline(subBulletMatch[1])}</li>`);
+            continue;
+        }
+
+        const olMatch = rawLine.match(/^\s*\d+\.\s+(.*)$/);
+        if (olMatch) {
+            if (listType !== 'ol') {
+                closeList();
+                html.push('<ol class="requirements">');
+                listType = 'ol';
+            } else {
+                closeLi();
+            }
+            html.push(`<li>${formatInline(olMatch[1])}`);
+            liOpen = true;
+            continue;
+        }
+
+        const ulMatch = trimmed.match(/^[-*]\s+(.*)$/);
+        if (ulMatch) {
+            if (listType !== 'ul') {
+                closeList();
+                html.push('<ul class="requirements">');
+                listType = 'ul';
+            } else {
+                closeLi();
+            }
+            html.push(`<li>${formatInline(ulMatch[1])}`);
+            liOpen = true;
+            continue;
+        }
+
+        closeList();
+        html.push(`<p>${formatInline(trimmed)}</p>`);
+    }
+
+    closeList();
+    return html.join('\n');
 }
 
 // Generate question content HTML
@@ -65,9 +177,12 @@ function generateQuestionContent(question) {
         const originalData = question.originalData || {};
         const machineHostname = originalData.machineHostname || 'N/A';
         const contextLine = originalData.context
-            ? `<div class="mb-3"><strong>Kubernetes context:</strong> <span class="inline-code">kubectl config use-context ${originalData.context}</span></div>`
+            ? `<div class="mb-3"><strong>Kubernetes context:</strong> <span class="inline-code" title="Click to copy">kubectl config use-context ${escapeHtml(originalData.context)}</span></div>`
             : '';
         const namespace = originalData.namespace || 'N/A';
+        const namespaceHtml = (namespace && namespace !== 'N/A')
+            ? `<span class="inline-code" title="Click to copy">${namespace}</span>`
+            : `<span class="text-muted">${namespace}</span>`;
         const concepts = originalData.concepts || [];
         const conceptsString = concepts.join(', ');
         
@@ -80,12 +195,12 @@ function generateQuestionContent(question) {
                 <div class="question-header">
                     
                     <div class="mb-3">
-                        <strong>Solve this question on instance:</strong> <span class="inline-code">ssh ${machineHostname}</span></span>
+                        <strong>Solve this question on instance:</strong> <span class="inline-code" title="Click to copy">ssh ${machineHostname}</span>
                     </div>
                     ${contextLine}
                     
                     <div class="mb-3">
-                        <strong>Namespace:</strong> <span class="text-primary">${namespace}</span>
+                        <strong>Namespace:</strong> ${namespaceHtml}
                     </div>
                     
                     <div class="mb-3">
