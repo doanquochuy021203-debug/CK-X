@@ -12,7 +12,7 @@ e() { ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kub
 list=$(e member list -w simple) || exit 1
 printf '%s\n' "$list" | awk -F', ' 'NF {print "m=" $1 "," $3}'
 # Find the "ID" and "IS LEADER" columns by header name (robust to extra columns).
-e endpoint status --cluster -w table | awk -F'|' '
+e endpoint status --cluster -w table | awk -F'│' '
   /IS LEADER/ { for (i=1;i<=NF;i++) { h=$i; gsub(/^ +| +$/, "", h); if (h=="ID") ic=i; if (h=="IS LEADER") il=i }; next }
   ic && il { v=$il; gsub(/ /, "", v); if (v=="true") { id=$ic; gsub(/ /, "", id); print "l=" id } }'
 NODE
