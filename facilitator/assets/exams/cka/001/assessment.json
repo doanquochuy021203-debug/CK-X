@@ -4,7 +4,7 @@
       "id": "1",
       "namespace": "app-team1",
       "machineHostname": "ckad9999",
-      "question": "Create a pod named `nginx-pod` using the `nginx:1.19` image.\n\nEnsure the pod is created in the `app-team1` namespace and has the label `run=nginx-pod`.\n\nVerify that the pod is in the Running state.",
+      "question": "Create a pod named `nginx-pod` in the `app-team1` namespace:\n\n- Image: `nginx:1.19`\n- Label: `run=nginx-pod`\n- Verify that the pod is in the `Running` state",
       "concepts": ["pods", "labels", "namespaces"],
       "verification": [
         {
@@ -34,7 +34,7 @@
       "id": "2",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create a static pod named `static-web` on `ckad9999` using the `nginx:1.19` image.\nThe pod should expose port `80`.\n\nPlace the static pod manifest file at `/etc/kubernetes/manifests/static-web.yaml`.",
+      "question": "Create a static pod named `static-web` on `ckad9999`:\n\n- Image: `nginx:1.19`\n- Expose port: `80`\n- Manifest file: `/etc/kubernetes/manifests/static-web.yaml`",
       "concepts": ["static pods", "node configuration"],
       "verification": [
         {
@@ -57,7 +57,7 @@
       "id": "3",
       "namespace": "storage",
       "machineHostname": "ckad9999",
-      "question": "Create a StorageClass named `fast-storage` with the provisioner `kubernetes.io/no-provisioner`.\n\nCreate a PersistentVolumeClaim named `data-pvc` in the `storage` namespace that uses this StorageClass.\n\nSet the access mode to `ReadWriteOnce` and request `1Gi` of storage.",
+      "question": "Create a StorageClass and a PersistentVolumeClaim:\n\n1. Create a StorageClass named `fast-storage`:\n   - Provisioner: `kubernetes.io/no-provisioner`\n2. Create a PersistentVolumeClaim named `data-pvc` in the `storage` namespace:\n   - StorageClass: `fast-storage`\n   - Access mode: `ReadWriteOnce`\n   - Storage request: `1Gi`",
       "concepts": ["storage", "storage classes", "persistent volumes"],
       "verification": [
         {
@@ -80,7 +80,7 @@
       "id": "4",
       "namespace": "monitoring",
       "machineHostname": "ckad9999",
-      "question": "Create a pod named `logger` in the `monitoring` namespace with two containers:\n\n1. A `busybox` container that writes logs to `/var/log/app.log`\n2. A `fluentd` container that reads logs from the same location\n\nUse an `emptyDir` volume named `log-volume` to share logs between containers. Mount this volume at `/var/log` in both containers.\n\nEnsure both containers are running.",
+      "question": "Create a pod named `logger` in the `monitoring` namespace with two containers:\n\n1. A `busybox` container that writes logs to `/var/log/app.log`\n2. A `fluentd` container that reads logs from the same location\n\nRequirements:\n\n- Use an `emptyDir` volume named `log-volume` to share logs between containers\n- Mount `log-volume` at `/var/log` in both containers\n- Ensure both containers are running",
       "concepts": ["multi-container pods", "volumes", "logging"],
       "verification": [
         {
@@ -103,7 +103,7 @@
       "id": "5",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create a ServiceAccount named `app-sa` in the `default` namespace.\n\nCreate a Role named `pod-reader` that allows listing and getting pods.\n\nCreate a RoleBinding named `read-pods` that binds the `pod-reader` Role to the `app-sa` ServiceAccount.",
+      "question": "Configure RBAC resources in the `default` namespace:\n\n1. Create a ServiceAccount named `app-sa` in the `default` namespace\n2. Create a Role named `pod-reader` that allows `list` and `get` on `pods`\n3. Create a RoleBinding named `read-pods` that binds the `pod-reader` Role to the `app-sa` ServiceAccount",
       "concepts": ["RBAC", "service accounts", "roles"],
       "verification": [
         {
@@ -156,7 +156,7 @@
       "id": "7",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create a deployment named `web-app` in the `default` namespace with `3` replicas using the `nginx:1.19` image.\n\nCreate a NodePort service named `web-service` that exposes the deployment on port `80`.\n\nEnsure the pods are distributed across multiple nodes using an appropriate pod anti-affinity rule.",
+      "question": "Deploy and expose `web-app` in the `default` namespace:\n\n1. Create a Deployment named `web-app` in the `default` namespace:\n   - Replicas: `3`\n   - Image: `nginx:1.19`\n   - Ensure the pods are distributed across multiple nodes using an appropriate pod anti-affinity rule\n2. Create a `NodePort` Service named `web-service` that exposes the deployment on port `80`",
       "concepts": ["deployments", "services", "pod distribution"],
       "verification": [
         {
@@ -179,7 +179,7 @@
       "id": "8",
       "namespace": "monitoring",
       "machineHostname": "ckad9999",
-      "question": "Create a pod named `resource-pod` in the `monitoring` namespace using the `nginx` image with the following resource requirements:\n\n- CPU request: `100m`\n- CPU limit: `200m`\n- Memory request: `128Mi`\n- Memory limit: `256Mi`\n\nEnsure the pod is in the Running state with all resource constraints applied correctly.",
+      "question": "Create a pod named `resource-pod` in the `monitoring` namespace using the `nginx` image with the following resource requirements:\n\n- CPU request: `100m`\n- CPU limit: `200m`\n- Memory request: `128Mi`\n- Memory limit: `256Mi`\n\nEnsure the pod is in the `Running` state with all resource constraints applied correctly.",
       "concepts": ["resource management", "pod configuration"],
       "verification": [
         {
@@ -202,7 +202,7 @@
       "id": "9",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create a ConfigMap named `app-config` with the key `APP_COLOR` and value `blue`.\n\nCreate a pod named `config-pod` using the `nginx` image that mounts this ConfigMap as a volume named `config-volume` at `/etc/config`.\n\nVerify that the configuration is correctly accessible within the pod.",
+      "question": "Create a ConfigMap and mount it into a pod:\n\n1. Create a ConfigMap named `app-config`:\n   - Key: `APP_COLOR`\n   - Value: `blue`\n2. Create a pod named `config-pod`:\n   - Image: `nginx`\n   - Volume: mount `app-config` as a volume named `config-volume` at `/etc/config`\n3. Verify that the configuration is correctly accessible within the pod",
       "concepts": ["configmaps", "volumes", "pod configuration"],
       "verification": [
         {

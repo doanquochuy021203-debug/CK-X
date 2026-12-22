@@ -4,7 +4,7 @@
       "id": "1",
       "namespace": "troubleshoot-crash",
       "machineHostname": "ckad9999",
-      "question": "A pod named `crash-pod` in namespace `troubleshoot-crash` is in a `CrashLoopBackOff` state because it was created with an incorrect command.\n\nFix the pod so that it runs correctly:\n- The pod should use the `nginx:1.25` image\n- The command should be removed (let the container use its default entrypoint)\n- The pod must be in `Running` state\n\nNote: You may need to delete and recreate the pod.",
+      "question": "A pod named `crash-pod` in namespace `troubleshoot-crash` is in a `CrashLoopBackOff` state because it was created with an incorrect command.\n\nFix the pod so that it runs correctly:\n\n- The pod should use the `nginx:1.25` image\n- The command should be removed (let the container use its default entrypoint)\n- The pod must be in `Running` state\n\nNote: You may need to delete and recreate the pod.",
       "concepts": [
         "troubleshooting",
         "pods",
@@ -31,7 +31,7 @@
       "id": "2",
       "namespace": "troubleshoot-image",
       "machineHostname": "ckad9999",
-      "question": "A deployment named `broken-deploy` in namespace `troubleshoot-image` has pods stuck in `ImagePullBackOff` state due to an incorrect image tag.\n\nFix the deployment by updating it to use the correct image:\n- Image: `nginx:1.25`\n\nEnsure all pods are in `Running` state after the fix.",
+      "question": "A deployment named `broken-deploy` in namespace `troubleshoot-image` has pods stuck in `ImagePullBackOff` state due to an incorrect image tag.\n\nFix the deployment by updating it to use the correct image:\n\n- Image: `nginx:1.25`\n\nEnsure all pods are in `Running` state after the fix.",
       "concepts": [
         "troubleshooting",
         "deployments",
@@ -58,7 +58,7 @@
       "id": "3",
       "namespace": "troubleshoot-svc",
       "machineHostname": "ckad9999",
-      "question": "In namespace `troubleshoot-svc`, a service named `web-svc` cannot reach its backend pods because the service selector does not match the pod labels.\n\nFix the service `web-svc` so that:\n- The service selector matches the pods of deployment `web-deploy` (which has label `app: web-backend`)\n- The service endpoints are not empty\n\nDo not modify the deployment or pods.",
+      "question": "In namespace `troubleshoot-svc`, a service named `web-svc` cannot reach its backend pods because the service selector does not match the pod labels.\n\nFix the service `web-svc` so that:\n\n- The service selector matches the pods of deployment `web-deploy` (which has label `app: web-backend`)\n- The service endpoints are not empty\n\nDo not modify the deployment or pods.",
       "concepts": [
         "troubleshooting",
         "services",
@@ -85,7 +85,7 @@
       "id": "4",
       "namespace": "troubleshoot-quota",
       "machineHostname": "ckad9999",
-      "question": "In namespace `troubleshoot-quota`, a deployment named `quota-deploy` has pods stuck in `Pending` state because a `ResourceQuota` named `tight-quota` is restricting resource allocation.\n\nFix the situation so that the deployment pods can run:\n- Update the ResourceQuota `tight-quota` to allow at least `4` pods, `2` CPU, and `4Gi` memory requests\n- Also raise `limits.cpu` and `limits.memory` (currently `200m`/`200Mi`) to at least `2` CPU and `2Gi` memory so `quota-deploy` pods (`500m`/`500Mi` limits each) can be admitted\n- Ensure `quota-deploy` has at least 1 pod in `Running` state",
+      "question": "In namespace `troubleshoot-quota`, a deployment named `quota-deploy` has pods stuck in `Pending` state because a `ResourceQuota` named `tight-quota` is restricting resource allocation.\n\nFix the situation so that the deployment pods can run:\n\n- Update the ResourceQuota `tight-quota` to allow at least `4` pods, `2` CPU, and `4Gi` memory requests\n- Also raise `limits.cpu` and `limits.memory` (currently `200m`/`200Mi`) to at least `2` CPU and `2Gi` memory so `quota-deploy` pods (`500m`/`500Mi` limits each) can be admitted\n- Ensure `quota-deploy` has at least `1` pod in `Running` state",
       "concepts": [
         "troubleshooting",
         "resource-quota",
@@ -112,7 +112,7 @@
       "id": "5",
       "namespace": "kube-system",
       "machineHostname": "ckad9999",
-      "question": "The CoreDNS configuration has been accidentally corrupted. The `coredns` ConfigMap in namespace `kube-system` has an invalid Corefile entry that prevents DNS resolution.\n\nFix the CoreDNS ConfigMap so that:\n- The Corefile is valid and contains the standard `.:53` block with `kubernetes cluster.local in-addr.arpa ip6.arpa` plugin\n- CoreDNS pods are in `Running` state\n- Restart the CoreDNS pods after fixing the ConfigMap",
+      "question": "The CoreDNS configuration has been accidentally corrupted. The `coredns` ConfigMap in namespace `kube-system` has an invalid `Corefile` entry that prevents DNS resolution.\n\nFix the CoreDNS ConfigMap so that:\n\n- The `Corefile` is valid and contains the standard `.:53` block with `kubernetes cluster.local in-addr.arpa ip6.arpa` plugin\n- CoreDNS pods are in `Running` state\n- Restart the CoreDNS pods after fixing the ConfigMap",
       "concepts": [
         "troubleshooting",
         "coredns",
@@ -140,7 +140,7 @@
       "id": "6",
       "namespace": "troubleshoot-oom",
       "machineHostname": "ckad9999",
-      "question": "A pod named `oom-pod` in namespace `troubleshoot-oom` keeps getting `OOMKilled` because its memory limit is too low.\n\nFix the pod so that:\n- Memory limit is set to `128Mi` (up from the current `2Mi`)\n- Memory request is set to `64Mi`\n- The pod must be in `Running` state\n\nNote: You will need to delete and recreate the pod with the correct resource limits.",
+      "question": "A pod named `oom-pod` in namespace `troubleshoot-oom` keeps getting `OOMKilled` because its memory limit is too low.\n\nFix the pod so that:\n\n- Memory limit is set to `128Mi` (up from the current `2Mi`)\n- Memory request is set to `64Mi`\n- The pod must be in `Running` state\n\nNote: You will need to delete and recreate the pod with the correct resource limits.",
       "concepts": [
         "troubleshooting",
         "pods",
@@ -168,7 +168,7 @@
       "id": "7",
       "namespace": "troubleshoot-cm",
       "machineHostname": "ckad9999",
-      "question": "Namespace `troubleshoot-cm` has a Deployment `cfg-app` that fails with `CreateContainerConfigError`: it references a wrong key from ConfigMap `app-config`, and Secret `app-secret` does not exist.\n\nFix it so that Service `cfg-svc` serves HTTP 200 with a body containing `ckx-token-ok`, the value of `API_TOKEN` in Secret `app-secret`:\n- Create Secret `app-secret` in namespace `troubleshoot-cm` with key `API_TOKEN` set to `ckx-token-ok`\n- Fix the ConfigMap key reference in Deployment `cfg-app` (or add the missing key to ConfigMap `app-config`)\n- Do not change the Service `cfg-svc` or the image; the pod must become Ready",
+      "question": "Namespace `troubleshoot-cm` has a Deployment `cfg-app` that fails with `CreateContainerConfigError`: it references a wrong key from ConfigMap `app-config`, and Secret `app-secret` does not exist.\n\nFix it so that Service `cfg-svc` serves HTTP `200` with a body containing `ckx-token-ok`, the value of `API_TOKEN` in Secret `app-secret`:\n\n- Create Secret `app-secret` in namespace `troubleshoot-cm` with key `API_TOKEN` set to `ckx-token-ok`\n- Fix the ConfigMap key reference in Deployment `cfg-app` (or add the missing key to ConfigMap `app-config`)\n- Do not change the Service `cfg-svc` or the image; the pod must become `Ready`",
       "concepts": [
         "troubleshooting",
         "configmaps",
@@ -195,7 +195,7 @@
       "id": "8",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create a kubeconfig file for a new user named dev-user at /tmp/exam/dev-user.kubeconfig. It must use the same cluster server and CA as the source kubeconfig (context k3d-cluster; cluster entry k3d-cluster), contain a dev-user credential entry (same client certificate/key is acceptable), set context dev-user-context to that source cluster and user dev-user, and set it as current context.",
+      "question": "Create a kubeconfig file for a new user named `dev-user` at `/tmp/exam/dev-user.kubeconfig`:\n\n- Use the same cluster server and CA as the source kubeconfig (context `k3d-cluster`; cluster entry `k3d-cluster`)\n- Contain a `dev-user` credential entry (same client certificate/key is acceptable)\n- Set context `dev-user-context` to that source cluster (`k3d-cluster`) and user `dev-user`\n- Set `dev-user-context` as the current context",
       "concepts": [
         "cluster-architecture",
         "kubeconfig",
@@ -256,7 +256,7 @@
       "id": "10",
       "namespace": "rbac-sa",
       "machineHostname": "ckad9999",
-      "question": "In namespace rbac-sa, create a ServiceAccount named cluster-reader-sa and a ClusterRoleBinding named cluster-reader-sa-binding that binds ClusterRole sa-node-viewer to that ServiceAccount. The setup provides sa-node-viewer with get/list/watch on nodes because the built-in view role cannot list nodes. Verify with kubectl auth can-i list nodes --as=system:serviceaccount:rbac-sa:cluster-reader-sa.",
+      "question": "Configure RBAC for a ServiceAccount in namespace `rbac-sa`:\n\n1. Create a ServiceAccount named `cluster-reader-sa` in namespace `rbac-sa`\n2. Create a ClusterRoleBinding named `cluster-reader-sa-binding` that binds ClusterRole `sa-node-viewer` to `cluster-reader-sa`\n   - Note: setup provides `sa-node-viewer` with `get`/`list`/`watch` on `nodes` because the built-in `view` role cannot list nodes\n3. Verify with: `kubectl auth can-i list nodes --as=system:serviceaccount:rbac-sa:cluster-reader-sa`",
       "concepts": [
         "cluster-architecture",
         "rbac",
@@ -283,7 +283,7 @@
       "id": "11",
       "namespace": "secure-ns",
       "machineHostname": "ckad9999",
-      "question": "Configure Pod Security Admission for namespace `secure-ns`:\n\n1. Create the namespace `secure-ns` if it does not exist\n2. Set the Pod Security Admission labels on the namespace:\n   - `pod-security.kubernetes.io/enforce: baseline`\n   - `pod-security.kubernetes.io/warn: restricted`\n   - `pod-security.kubernetes.io/audit: restricted`\n\n3. Create a pod named `security-pod` in namespace `secure-ns` using image `nginx:1.25` that complies with the `baseline` policy (runs as non-privileged, no hostNetwork, no hostPID).",
+      "question": "Configure Pod Security Admission for namespace `secure-ns`:\n\n1. Create the namespace `secure-ns` if it does not exist\n2. Set the Pod Security Admission labels on the namespace:\n   - `pod-security.kubernetes.io/enforce: baseline`\n   - `pod-security.kubernetes.io/warn: restricted`\n   - `pod-security.kubernetes.io/audit: restricted`\n3. Create a pod named `security-pod` in namespace `secure-ns` using image `nginx:1.25` that complies with the `baseline` policy (runs as non-privileged, no `hostNetwork`, no `hostPID`).",
       "concepts": [
         "cluster-architecture",
         "pod-security",
@@ -337,7 +337,7 @@
       "id": "13",
       "namespace": "netpol-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `netpol-ns`, a `NetworkPolicy` named `broken-netpol` is incorrectly blocking all ingress traffic to pods with label `app: frontend`, even from pods within the same namespace.\n\nFix the NetworkPolicy so that:\n- Pods with label `app: frontend` allow ingress from pods with label `app: backend` within the same namespace\n- All other ingress traffic remains denied\n\nDo not delete the NetworkPolicy — update it in place.",
+      "question": "In namespace `netpol-ns`, a `NetworkPolicy` named `broken-netpol` is incorrectly blocking all ingress traffic to pods with label `app: frontend`, even from pods within the same namespace.\n\nFix the NetworkPolicy so that:\n\n- Pods with label `app: frontend` allow ingress from pods with label `app: backend` within the same namespace\n- All other ingress traffic remains denied\n\nDo not delete the NetworkPolicy — update it in place.",
       "concepts": [
         "services-networking",
         "networkpolicy",
@@ -391,7 +391,7 @@
       "id": "15",
       "namespace": "dns-config-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `dns-config-ns`, Pod `dns-client` cannot resolve the Service `web-svc` because its `dnsPolicy` and `dnsConfig` are wrong. Recreate Pod `dns-client` (same name, image `busybox:1.35`, command `sleep 3600`) with `dnsPolicy: None` and this `dnsConfig`:\n- nameservers: the ClusterIP of Service `kube-dns` in `kube-system` (read it only; do not change anything in `kube-system`)\n- searches: `dns-config-ns.svc.cluster.local svc.cluster.local cluster.local`\n- options: `ndots:2`\n\nThe pod must be Ready, and `nslookup web-svc` inside it must return the ClusterIP of Service `web-svc`. Note: `dnsPolicy` cannot be changed on a running Pod, so delete and recreate it.",
+      "question": "In namespace `dns-config-ns`, Pod `dns-client` cannot resolve Service `web-svc` because its `dnsPolicy` and `dnsConfig` are wrong.\n\nRecreate Pod `dns-client` with:\n\n- Name: `dns-client`\n- Image: `busybox:1.35`\n- Command: `sleep 3600`\n- `dnsPolicy: None`\n- `dnsConfig`:\n  - `nameservers`: the ClusterIP of Service `kube-dns` in `kube-system` (read it only; do not change anything in `kube-system`)\n  - `searches`: `dns-config-ns.svc.cluster.local`, `svc.cluster.local`, `cluster.local`\n  - `options`: `ndots:2`\n\nVerification:\n\n- The pod must be `Ready`\n- `nslookup web-svc` inside it must return the ClusterIP of Service `web-svc`\n\nNote: `dnsPolicy` cannot be changed on a running Pod, so delete and recreate it.",
       "concepts": [
         "services-networking",
         "dns",
@@ -411,7 +411,7 @@
       "id": "16",
       "namespace": "default",
       "machineHostname": "ckad9999",
-      "question": "Create DaemonSet monitoring-agent in default with image busybox:1.35 and command [\"/bin/sh\", \"-c\", \"while true; do echo monitoring; sleep 30; done\"]. It must run on all nodes. Setup taints agent node k3d-cluster-agent-0 with ckx-q16=monitoring:NoSchedule; add a toleration for that taint. k3d control-plane is not tainted by default. Verify desired and ready pod counts equal node count.",
+      "question": "Create a DaemonSet named `monitoring-agent` in the `default` namespace that runs on all nodes:\n\n- Image: `busybox:1.35`\n- Command: `[\"/bin/sh\", \"-c\", \"while true; do echo monitoring; sleep 30; done\"]`\n- Toleration: add a toleration for taint `ckx-q16=monitoring:NoSchedule` (setup taints agent node `k3d-cluster-agent-0` with this taint; the `k3d` control-plane is not tainted by default)\n- Verification: desired and ready pod counts must equal the total node count",
       "concepts": [
         "workloads",
         "daemonset",
@@ -445,7 +445,7 @@
       "id": "17",
       "namespace": "pdb-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `pdb-ns`, create a `PodDisruptionBudget` named `web-pdb` for the existing deployment `web-deploy`:\n\n- `minAvailable`: `2`\n- The PDB selector must match the deployment pods (label `app: web-app`)\n\nThis ensures at least 2 pods are always available during voluntary disruptions.",
+      "question": "In namespace `pdb-ns`, create a `PodDisruptionBudget` named `web-pdb` for the existing deployment `web-deploy`:\n\n- `minAvailable`: `2`\n- The PDB selector must match the deployment pods (label `app: web-app`)\n\nThis ensures at least `2` pods are always available during voluntary disruptions.",
       "concepts": [
         "workloads",
         "poddisruptionbudget"
@@ -471,7 +471,7 @@
       "id": "18",
       "namespace": "rollout-ns",
       "machineHostname": "ckad9999",
-      "question": "In namespace `rollout-ns`, a deployment named `stuck-deploy` has a rolling update that is stuck because of an incorrect `maxUnavailable` configuration combined with wrong image.\n\nPerform the following:\n1. Rollback the deployment `stuck-deploy` to its previous revision\n2. Verify that all pods are in `Running` state after the rollback\n\nHint: Use `kubectl rollout undo deployment/stuck-deploy -n rollout-ns`",
+      "question": "In namespace `rollout-ns`, a deployment named `stuck-deploy` has a rolling update that is stuck because of an incorrect `maxUnavailable` configuration combined with wrong image.\n\nPerform the following:\n\n1. Rollback the deployment `stuck-deploy` to its previous revision\n2. Verify that all pods are in `Running` state after the rollback\n\nHint: Use `kubectl rollout undo deployment/stuck-deploy -n rollout-ns`",
       "concepts": [
         "workloads",
         "deployments",
@@ -499,7 +499,7 @@
       "id": "19",
       "namespace": "storage-retain",
       "machineHostname": "ckad9999",
-      "question": "Create the following storage resources in namespace `storage-retain`:\n\n1. A `PersistentVolume` named `retain-pv` with:\n   - Storage: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - ReclaimPolicy: `Retain`\n   - StorageClass: `manual`\n   - HostPath: `/tmp/retain-pv-data`\n\n2. A `PersistentVolumeClaim` named `retain-pvc` in namespace `storage-retain` that binds to this PV:\n   - Storage request: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - StorageClass: `manual`\n\n3. A pod named `retain-pod` that mounts the PVC at `/data`\n   - Image: `nginx:1.25`\n\nFor hostPath, use type DirectoryOrCreate so Kubernetes creates the path on the scheduled k3d node; setup runs on the jumphost and cannot create node-local paths.",
+      "question": "Create the following storage resources for namespace `storage-retain`:\n\n1. A `PersistentVolume` named `retain-pv` with:\n   - Storage: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - ReclaimPolicy: `Retain`\n   - StorageClass: `manual`\n   - HostPath: `/tmp/retain-pv-data`\n2. A `PersistentVolumeClaim` named `retain-pvc` in namespace `storage-retain` that binds to this PV:\n   - Storage request: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - StorageClass: `manual`\n3. A pod named `retain-pod` that mounts the PVC at `/data`:\n   - Image: `nginx:1.25`\n\nFor `hostPath`, use type `DirectoryOrCreate` so Kubernetes creates the path on the scheduled `k3d` node; setup runs on the jumphost and cannot create node-local paths.",
       "concepts": [
         "storage",
         "persistentvolume",
@@ -534,7 +534,7 @@
       "id": "20",
       "namespace": "storage-expand",
       "machineHostname": "ckad9999",
-      "question": "In namespace storage-expand, set allowVolumeExpansion=true on expandable-sc and expand the bound PVC expand-pvc from 1Gi to 2Gi. The setup mounts it from expand-consumer so local-path WaitForFirstConsumer can bind it. Grade at the API level: PVC remains Bound, requested storage is 2Gi, and StorageClass expandable-sc has allowVolumeExpansion set to true. k3s local-path does not guarantee physical volume expansion.",
+      "question": "In namespace `storage-expand`, enable volume expansion on StorageClass `expandable-sc` and expand PVC `expand-pvc`:\n\n- Set `allowVolumeExpansion=true` on StorageClass `expandable-sc`\n- Expand the bound PVC `expand-pvc` from `1Gi` to `2Gi` (setup mounts it from `expand-consumer` so `local-path` `WaitForFirstConsumer` can bind it)\n\nGrading criteria (API level):\n\n- PVC `expand-pvc` remains `Bound`\n- Requested storage is `2Gi`\n- StorageClass `expandable-sc` has `allowVolumeExpansion` set to `true`\n\nNote: `k3s` `local-path` does not guarantee physical volume expansion.",
       "concepts": [
         "storage",
         "pvc",
