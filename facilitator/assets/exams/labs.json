@@ -111,6 +111,16 @@
         "examDurationInMinutes": 120
       },
       {
+        "id": "cka-007",
+        "assetPath": "assets/exams/cka/007",
+        "name": "CKA Mock Exam 3 – HA & Upgrade (KIND)",
+        "category": "CKA",
+        "description": "Harder CKA mock exam on three KIND clusters, including a 3-control-plane HA cluster and a v1.36 cluster: upgrade a control plane with kubeadm, repair a worker kubelet endpoint, an API server on one HA control plane, kube-proxy and a stray etcd member, and work with HPA, logs, ServiceAccount tokens, Helm with CRDs, Ingress-to-Gateway migration with TLS, NetworkPolicy port ranges, CoreDNS rewrites, StatefulSet partitions, topology spread, CronJobs, ReadWriteOncePod and PV binding.",
+        "warmUpTimeInSeconds": 700,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "kind-smoke",
         "assetPath": "assets/exams/other/kind-smoke",
         "name": "KIND Multicluster Smoke Lab",
