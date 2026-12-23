@@ -211,6 +211,8 @@ async function evaluateExamOnJumphost(examId, questions) {
       const questionResult = {
         id: question.id,
         namespace: question.namespace,
+        machineHostname: question.machineHostname,
+        context: question.context,
         question: question.question,
         concepts: question.concepts || [],
         verificationResults: []

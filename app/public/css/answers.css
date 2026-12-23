@@ -94,6 +94,22 @@
     background-color: #f7f7f7;
 }
 
+.answers-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.markdown-content .answer-question-prompt {
+    margin: 12px 0 18px;
+    background-color: #f0f7ff;
+    border: 1px solid #d0e4f7;
+    border-left: 4px solid #3498db;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .answers-header {

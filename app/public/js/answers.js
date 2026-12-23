@@ -1,4 +1,7 @@
-document.addEventListener('DOMContentLoaded', function() {
+import { renderQuestionPromptBlock } from './components/question-service.js';
+import { setupInlineCodeCopy } from './components/clipboard-service.js';
+
+function bootstrap() {
     // DOM elements
     const pageLoader = document.getElementById('pageLoader');
     const errorMessage = document.getElementById('errorMessage');
@@ -8,12 +11,29 @@ document.addEventListener('DOMContentLoaded', function() {
     const examIdElement = document.getElementById('examId');
     const markdownContent = document.getElementById('markdownContent');
     const backToResultsBtn = document.getElementById('backToResultsBtn');
+    const toggleAllPromptsBtn = document.getElementById('toggleAllPromptsBtn');
     
     // Variables
     let currentExamId = null;
     
+    function syncToggleAllPromptsButton() {
+        if (!toggleAllPromptsBtn) return;
+        const promptElements = Array.from(markdownContent.querySelectorAll('details.question-prompt'));
+        if (promptElements.length === 0) {
+            toggleAllPromptsBtn.style.display = 'none';
+            return;
+        }
+        toggleAllPromptsBtn.style.display = 'inline-flex';
+        const anyOpen = promptElements.some((el) => el.open);
+        toggleAllPromptsBtn.innerHTML = anyOpen
+            ? '<i class="fas fa-eye-slash"></i> Hide All Prompts'
+            : '<i class="fas fa-eye"></i> Show All Prompts';
+    }
+    
     // Initialize
     function init() {
+        setupInlineCodeCopy();
+        
         // Get exam ID from URL
         currentExamId = getExamIdFromUrl();
         
@@ -31,6 +51,24 @@ document.addEventListener('DOMContentLoaded', function() {
         // Setup event listeners
         backToResultsBtn.addEventListener('click', goBackToResults);
         retryButton.addEventListener('click', () => fetchAnswers(currentExamId));
+        
+        if (toggleAllPromptsBtn) {
+            toggleAllPromptsBtn.addEventListener('click', () => {
+                const promptElements = Array.from(markdownContent.querySelectorAll('details.question-prompt'));
+                const anyOpen = promptElements.some((el) => el.open);
+                promptElements.forEach((el) => {
+                    el.open = !anyOpen;
+                });
+                syncToggleAllPromptsButton();
+            });
+        }
+        
+        // `toggle` on <details> does not bubble, so listen in capture phase
+        markdownContent.addEventListener('toggle', (event) => {
+            if (event.target && event.target.matches && event.target.matches('details.question-prompt')) {
+                syncToggleAllPromptsButton();
+            }
+        }, true);
     }
     
     // Get exam ID from URL
@@ -56,24 +94,32 @@ document.addEventListener('DOMContentLoaded', function() {
         answersContent.style.display = 'none';
     }
     
-    // Fetch answers from API
+    // Fetch answers and questions from API
     function fetchAnswers(examId) {
         // Show loader
         pageLoader.style.display = 'flex';
         errorMessage.style.display = 'none';
         answersContent.style.display = 'none';
         
-        // Fetch answers file
-        fetch(`/facilitator/api/v1/exams/${examId}/answers`)
+        const answersPromise = fetch(`/facilitator/api/v1/exams/${examId}/answers`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! Status: ${response.status}`);
                 }
                 return response.text(); // Get raw text (Markdown content)
-            })
-            .then(markdownText => {
-                // Render markdown
+            });
+        
+        const questionsPromise = fetch(`/facilitator/api/v1/exams/${examId}/questions`)
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null);
+        
+        Promise.all([answersPromise, questionsPromise])
+            .then(([markdownText, questionsData]) => {
+                // Render markdown first so hljs only runs on answer code blocks
                 renderMarkdown(markdownText);
+                
+                // Inject question prompts after heading rendering
+                injectQuestionPrompts(questionsData && questionsData.questions);
                 
                 // Hide loader and show content
                 pageLoader.style.display = 'none';
@@ -107,11 +153,52 @@ document.addEventListener('DOMContentLoaded', function() {
         markdownContent.innerHTML = htmlContent;
         
         // Apply syntax highlighting to code blocks
-        document.querySelectorAll('pre code').forEach((block) => {
+        markdownContent.querySelectorAll('pre code').forEach((block) => {
             hljs.highlightElement(block);
         });
     }
     
+    // Inject matching question prompts right after each question's <h2> heading
+    function injectQuestionPrompts(questions) {
+        if (!Array.isArray(questions) || questions.length === 0) {
+            syncToggleAllPromptsButton();
+            return;
+        }
+        
+        const questionsById = new Map();
+        questions.forEach(q => {
+            questionsById.set(String(q.id), q);
+        });
+        
+        const insertedIds = new Set();
+        const headingRegex = /^(?:Question\s+|Q)?(\d+)(?:[:.\s—–-]|$)/i;
+        
+        markdownContent.querySelectorAll('h2').forEach(h2 => {
+            const match = h2.textContent.trim().match(headingRegex);
+            if (!match) return;
+            const id = match[1];
+            if (!questionsById.has(id) || insertedIds.has(id)) return;
+            
+            const promptHtml = renderQuestionPromptBlock(questionsById.get(id), {
+                summaryLabel: 'Question Prompt',
+                open: true,
+                className: 'question-prompt answer-question-prompt'
+            });
+            if (promptHtml) {
+                insertedIds.add(id);
+                h2.insertAdjacentHTML('afterend', promptHtml);
+            }
+        });
+        
+        syncToggleAllPromptsButton();
+    }
+    
     // Start the application
     init();
-}); 
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+} else {
+    bootstrap();
+} 

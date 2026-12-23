@@ -50,6 +50,52 @@ body {
     margin-left: 0.5rem;
     border-radius: 0.25rem;
 }
+.btn-pause {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: 0;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+.btn-pause:hover {
+    background-color: #555;
+    color: #fff;
+}
+.timer-paused {
+    background-color: rgba(255, 193, 7, 0.25);
+    color: #ffc107;
+}
+.paused-time-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 2rem;
+    font-weight: 600;
+    color: #333;
+    letter-spacing: 0.05em;
+}
+#pauseExamModal .modal-backdrop,
+.modal-backdrop.show {
+    backdrop-filter: blur(4px);
+}
+.btn-clipboard {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+.btn-clipboard:hover {
+    background-color: #555;
+    color: #fff;
+}
+.clipboard-textarea {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.875rem;
+    resize: vertical;
+}
 .main-container {
     display: flex;
     flex: 1;

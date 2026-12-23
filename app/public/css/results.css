@@ -137,8 +137,237 @@
 
 .question-card {
     background-color: #f2f4f8;
+    border: 1px solid #dee2e6;
     border-radius: 8px;
     overflow: hidden;
+}
+
+.questions-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.questions-section-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.btn-toggle-prompts {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #2c3e50;
+    background-color: #f8f9fa;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-toggle-prompts:hover {
+    background-color: #e9ecef;
+    border-color: #adb5bd;
+}
+
+.question-prompt {
+    background-color: #f8fbff;
+    border-left: 3px solid #3498db;
+    border-bottom: 1px solid #e3ecf5;
+    font-size: 14px;
+}
+
+.question-prompt-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #1f5f99;
+    user-select: none;
+    list-style: none;
+    transition: background-color 0.15s ease;
+}
+
+.question-prompt-summary::-webkit-details-marker {
+    display: none;
+}
+
+.question-prompt-summary::before {
+    content: '\25B6';
+    font-size: 10px;
+    color: #3498db;
+    transition: transform 0.15s ease;
+}
+
+.question-prompt[open] > .question-prompt-summary::before {
+    transform: rotate(90deg);
+}
+
+.question-prompt-summary:hover {
+    background-color: #eef5fc;
+}
+
+.question-prompt-content {
+    padding: 4px 20px 14px 20px;
+    border-top: 1px solid #e6eff8;
+}
+
+.question-prompt-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 8px 0 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #d6e4f0;
+    font-size: 13px;
+    color: #495057;
+}
+
+.question-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.question-prompt-body {
+    color: #212529;
+    line-height: 1.6;
+}
+
+.question-prompt-body p {
+    margin: 0 0 10px;
+}
+
+.question-prompt-body p:last-child,
+.question-prompt-body ul:last-child,
+.question-prompt-body ol:last-child,
+.question-prompt-body pre:last-child {
+    margin-bottom: 0;
+}
+
+.question-prompt-body ul.requirements,
+.question-prompt-body ol.requirements {
+    padding-left: 1.5rem;
+    margin: 6px 0 10px;
+}
+
+.question-prompt-body ul.requirements li,
+.question-prompt-body ol.requirements li {
+    margin-bottom: 4px;
+}
+
+.question-prompt-body ul.requirements ul,
+.question-prompt-body ol.requirements ul {
+    padding-left: 1.25rem;
+    margin: 4px 0;
+}
+
+.markdown-content .question-prompt .inline-code,
+.question-prompt .inline-code {
+    background-color: #f4f6f8;
+    border: 1px solid #dce1e6;
+    border-radius: 4px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.85em;
+    padding: 1px 5px;
+    color: #c7254e;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.markdown-content .question-prompt .inline-code:hover,
+.question-prompt .inline-code:hover {
+    background-color: #e9eef3;
+    border-color: #b8c4d0;
+}
+
+.markdown-content .question-prompt .inline-code.copied,
+.question-prompt .inline-code.copied {
+    background-color: #d1e7dd;
+    border-color: #198754;
+    color: #0f5132;
+}
+
+.markdown-content .question-prompt pre.code-block,
+.question-prompt pre.code-block {
+    background-color: #f6f8fa;
+    border: 1px solid #d8dee4;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 8px 0 12px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    overflow-x: auto;
+    cursor: pointer;
+    position: relative;
+    white-space: pre;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.markdown-content .question-prompt pre.code-block:hover,
+.question-prompt pre.code-block:hover {
+    border-color: #9fb3c8;
+    background-color: #eef3f8;
+}
+
+.markdown-content .question-prompt pre.code-block::after,
+.question-prompt pre.code-block::after {
+    content: "Copy";
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: #e9eef3;
+    color: #495057;
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+}
+
+.markdown-content .question-prompt pre.code-block:hover::after,
+.question-prompt pre.code-block:hover::after {
+    opacity: 1;
+}
+
+.markdown-content .question-prompt pre.code-block.copied,
+.question-prompt pre.code-block.copied {
+    background-color: #d1e7dd;
+    border-color: #198754;
+}
+
+.markdown-content .question-prompt pre.code-block.copied::after,
+.question-prompt pre.code-block.copied::after {
+    content: "Copied!";
+    background-color: #198754;
+    color: #fff;
+    opacity: 1;
+}
+
+.markdown-content .question-prompt pre.code-block code,
+.question-prompt pre.code-block code {
+    font-family: inherit;
+    font-size: inherit;
+    color: #24292f;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    border: none;
+    display: block;
 }
 
 .question-header {

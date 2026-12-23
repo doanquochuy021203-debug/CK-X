@@ -179,4 +179,72 @@ describe('Jumphost Service', () => {
       });
     });
   });
+
+  describe('evaluateExamOnJumphost', () => {
+    it('persists question prompt metadata including machineHostname and context', async () => {
+      sshService.executeCommand.mockResolvedValueOnce({
+        exitCode: 0,
+        stdout: 'ok',
+        stderr: ''
+      });
+      redisClient.persistExamResult.mockResolvedValueOnce(true);
+      redisClient.updateExamStatus.mockResolvedValueOnce(true);
+
+      const questions = [
+        {
+          id: '1',
+          namespace: 'hpa-lab',
+          machineHostname: 'cka-c1',
+          context: 'cka-c1',
+          question: 'Fix the HPA in namespace `hpa-lab`.',
+          concepts: ['TS-3', 'HPA'],
+          verification: [
+            {
+              id: '1',
+              description: 'HPA is ScalingActive=True',
+              verificationScriptFile: 'q1_s1.sh',
+              weightage: 5
+            }
+          ]
+        }
+      ];
+
+      const result = await jumphostService.evaluateExamOnJumphost('eval-exam-1', questions);
+
+      expect(result.success).toBe(true);
+      expect(result.data.evaluationResults).toHaveLength(1);
+      expect(result.data.evaluationResults[0]).toEqual({
+        id: '1',
+        namespace: 'hpa-lab',
+        machineHostname: 'cka-c1',
+        context: 'cka-c1',
+        question: 'Fix the HPA in namespace `hpa-lab`.',
+        concepts: ['TS-3', 'HPA'],
+        verificationResults: [
+          {
+            id: '1',
+            description: 'HPA is ScalingActive=True',
+            validAnswer: true,
+            weightage: 5,
+            score: 5
+          }
+        ]
+      });
+      expect(redisClient.persistExamResult).toHaveBeenCalledWith(
+        'eval-exam-1',
+        expect.objectContaining({
+          evaluationResults: [
+            expect.objectContaining({
+              id: '1',
+              namespace: 'hpa-lab',
+              machineHostname: 'cka-c1',
+              context: 'cka-c1',
+              question: 'Fix the HPA in namespace `hpa-lab`.',
+              concepts: ['TS-3', 'HPA']
+            })
+          ]
+        })
+      );
+    });
+  });
 }); 

@@ -9,4 +9,11 @@ const remoteDesktopController = require('../controllers/remoteDesktopController'
  */
 router.post('/clipboard', remoteDesktopController.copyToClipboard);
 
+/**
+ * @route   GET /api/remote-desktop/clipboard
+ * @desc    Read content from remote desktop clipboard
+ * @access  Private
+ */
+router.get('/clipboard', remoteDesktopController.getClipboard);
+
 module.exports = router; 

@@ -289,9 +289,68 @@ function updateQuestionDropdown(questionsArray, dropdownMenu, currentId, onQuest
     });
 }
 
+// Render a collapsible question prompt block for results/answers views
+function renderQuestionPromptBlock(questionData, options = {}) {
+    if (!questionData || !questionData.question) {
+        return '';
+    }
+
+    const {
+        summaryLabel = 'Question Prompt',
+        open = true,
+        className = 'question-prompt'
+    } = options;
+
+    const metaItems = [];
+    const hasValue = (val) => val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== 'N/A';
+
+    if (hasValue(questionData.machineHostname)) {
+        metaItems.push(
+            `<span class="question-meta-item"><strong>Instance:</strong> <span class="inline-code" title="Click to copy">ssh ${escapeHtml(String(questionData.machineHostname))}</span></span>`
+        );
+    }
+
+    if (hasValue(questionData.context)) {
+        metaItems.push(
+            `<span class="question-meta-item"><strong>Context:</strong> <span class="inline-code" title="Click to copy">kubectl config use-context ${escapeHtml(String(questionData.context))}</span></span>`
+        );
+    }
+
+    if (hasValue(questionData.namespace)) {
+        metaItems.push(
+            `<span class="question-meta-item"><strong>Namespace:</strong> <span class="inline-code" title="Click to copy">${escapeHtml(String(questionData.namespace))}</span></span>`
+        );
+    }
+
+    if (Array.isArray(questionData.concepts) && questionData.concepts.length > 0) {
+        metaItems.push(
+            `<span class="question-meta-item"><strong>Concepts:</strong> <span>${questionData.concepts.map((c) => escapeHtml(String(c))).join(', ')}</span></span>`
+        );
+    }
+
+    const metaHtml = metaItems.length > 0
+        ? `<div class="question-prompt-meta">${metaItems.join('')}</div>`
+        : '';
+
+    return `
+        <details class="${escapeHtml(className)}"${open ? ' open' : ''}>
+            <summary class="question-prompt-summary">
+                <i class="fas fa-file-alt"></i>
+                <span>${escapeHtml(summaryLabel)}</span>
+            </summary>
+            <div class="question-prompt-content">
+                ${metaHtml}
+                <div class="question-prompt-body">${processQuestionContent(questionData.question)}</div>
+            </div>
+        </details>
+    `;
+}
+
 export {
+    escapeHtml,
     processQuestionContent,
     generateQuestionContent,
+    renderQuestionPromptBlock,
     transformQuestionsFromApi,
     updateQuestionDropdown
 }; 

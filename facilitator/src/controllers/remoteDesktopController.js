@@ -28,6 +28,23 @@ class RemoteDesktopController {
             res.sendStatus(500);
         }
     }
+
+    /**
+     * Read content from remote desktop clipboard
+     * @param {Object} req - Express request object
+     * @param {Object} res - Express response object
+     */
+    async getClipboard(req, res) {
+        try {
+            const content = await remoteDesktopService.getClipboard();
+            res.status(200).json({ content });
+        } catch (error) {
+            logger.error('Error in getClipboard controller', {
+                error: error.message
+            });
+            res.status(500).json({ error: 'Failed to read clipboard' });
+        }
+    }
 }
 
 module.exports = new RemoteDesktopController(); 

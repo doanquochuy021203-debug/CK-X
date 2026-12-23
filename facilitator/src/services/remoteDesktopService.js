@@ -49,6 +49,22 @@ class RemoteDesktopService {
             throw new Error('Failed to copy content to clipboard');
         }
     }
+
+    /**
+     * Read content from remote desktop clipboard
+     * @returns {Promise<string>} Clipboard content
+     */
+    async getClipboard() {
+        try {
+            const response = await axios.get(`${this.baseUrl}/clipboard-read`);
+            return response.data?.content || '';
+        } catch (error) {
+            logger.error('Failed to read content from clipboard', {
+                error: error.response?.data?.error || error.message
+            });
+            throw new Error('Failed to read content from clipboard');
+        }
+    }
 }
 
 // Export singleton instance

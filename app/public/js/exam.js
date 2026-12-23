@@ -26,6 +26,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const questionDropdownMenu = document.getElementById('questionDropdownMenu');
     const questionContent = document.getElementById('questionContent');
     const examTimer = document.getElementById('examTimer');
+    const pauseExamBtn = document.getElementById('pauseExamBtn');
+    const resumeExamBtn = document.getElementById('resumeExamBtn');
+    const pausedTimeDisplay = document.getElementById('pausedTimeDisplay');
+    const clipboardBridgeBtn = document.getElementById('clipboardBridgeBtn');
+    const clipboardBridgeText = document.getElementById('clipboardBridgeText');
+    const clipboardBridgeStatus = document.getElementById('clipboardBridgeStatus');
+    const sendClipboardBtn = document.getElementById('sendClipboardBtn');
+    const getClipboardBtn = document.getElementById('getClipboardBtn');
+    const copyToHostBtn = document.getElementById('copyToHostBtn');
+    const clearClipboardBtn = document.getElementById('clearClipboardBtn');
     const vncFrame = document.getElementById('vnc-frame');
     const connectionStatus = document.getElementById('connectionStatus');
     const startExamBtn = document.getElementById('startExamBtn');
@@ -39,6 +49,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const terminateModal = new bootstrap.Modal(document.getElementById('terminateModal'));
     const startExamModal = new bootstrap.Modal(document.getElementById('startExamModal'));
     const examEndModal = new bootstrap.Modal(document.getElementById('examEndModal'));
+    const pauseExamModal = new bootstrap.Modal(document.getElementById('pauseExamModal'));
+    const clipboardModal = new bootstrap.Modal(document.getElementById('clipboardModal'));
     
     // State variables
     let examInfo = {}; // Store exam information
@@ -46,6 +58,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let questions = [];
     let isTerminalActive = false;
     let isCompletedExamMode = false;
+    let pausedAtTimestamp = null;
     
     // Add event listener for page unload to clean up resources
     window.addEventListener('beforeunload', cleanupResources);
@@ -436,19 +449,27 @@ document.addEventListener('DOMContentLoaded', function() {
         // Connect to Remote Desktop
         RemoteDesktopService.connectToRemoteDesktop(vncFrame, showVncConnectionStatus);
 
-        // Calculate remaining time
-        const remainingTime = TimerService.calculateRemainingTime(examInfo);
+        // Calculate remaining time in seconds (accounts for pause state)
+        const remainingSeconds = TimerService.calculateRemainingSeconds(examInfo);
+        const remainingTime = Math.ceil(remainingSeconds / 60);
         
         // Handle timer visibility and initialization
-        if (remainingTime <= 0 || examInfo.info?.events?.examEndTime) {
-            // Hide timer if time is up or exam has ended
+        if (remainingSeconds <= 0 || examInfo.info?.events?.examEndTime) {
+            // Hide timer and pause button if time is up or exam has ended
             examTimer.style.display = 'none';
+            if (pauseExamBtn) {
+                pauseExamBtn.style.display = 'none';
+            }
         } else {
-            // Show and initialize timer with remaining time
+            // Show and initialize timer with exact remaining seconds
             examTimer.style.display = 'block';
+            if (pauseExamBtn) {
+                pauseExamBtn.style.display = 'inline-flex';
+            }
             
             // Initialize timer with DOM element
             TimerService.initTimer(examTimer, remainingTime, {
+                remainingSeconds,
                 onTimerEnd: () => {
                     handleExamEnd();
                 }
@@ -457,8 +478,20 @@ document.addEventListener('DOMContentLoaded', function() {
             // Set up timer notifications
             setupTimerNotifications();
 
-        // Start the timer
-            TimerService.startTimer();
+            // Check if exam was already paused before page reload
+            const savedPausedAt = Number(examInfo.info?.events?.pausedAt);
+            if (savedPausedAt && !Number.isNaN(savedPausedAt)) {
+                pausedAtTimestamp = savedPausedAt;
+                TimerService.pauseTimer();
+                if (pausedTimeDisplay) {
+                    pausedTimeDisplay.textContent = TimerService.formatTime(remainingSeconds);
+                }
+                WakeLockService.releaseWakeLock();
+                pauseExamModal.show();
+            } else {
+                // Start the timer
+                TimerService.startTimer();
+            }
         }
         
         // Track exam start
@@ -481,6 +514,10 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             
         // Show the exam end modal
+        if (pauseExamBtn) {
+            pauseExamBtn.style.display = 'none';
+        }
+        pauseExamModal.hide();
         examEndModal.show();
         
         // Get exam ID
@@ -719,6 +756,19 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
         
+        // Setup pause exam button
+        if (pauseExamBtn) {
+            pauseExamBtn.addEventListener('click', pauseExam);
+        }
+        
+        // Setup resume exam button
+        if (resumeExamBtn) {
+            resumeExamBtn.addEventListener('click', resumeExam);
+        }
+        
+        // Setup clipboard bridge modal and actions
+        setupClipboardBridge();
+        
         // Setup toggle view button
         if (toggleViewBtn) {
             toggleViewBtn.addEventListener('click', function(e) {
@@ -888,6 +938,161 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    // Pause the exam and persist pause timestamp
+    function pauseExam() {
+        if (isCompletedExamMode || TimerService.isTimerPaused()) return;
+        
+        const examId = ExamApi.getExamId();
+        if (!examId) return;
+        
+        pausedAtTimestamp = Date.now();
+        TimerService.pauseTimer();
+        
+        // Update local exam info
+        if (!examInfo.info) examInfo.info = {};
+        if (!examInfo.info.events) examInfo.info.events = {};
+        examInfo.info.events.pausedAt = pausedAtTimestamp;
+        
+        // Persist pause state to backend
+        ExamApi.trackExamEvent(examId, { pausedAt: pausedAtTimestamp });
+        
+        // Update modal remaining time display
+        if (pausedTimeDisplay) {
+            pausedTimeDisplay.textContent = TimerService.formatTime(TimerService.getRemainingSeconds());
+        }
+        
+        // Release wake lock while paused
+        WakeLockService.releaseWakeLock();
+        
+        // Show paused overlay modal
+        pauseExamModal.show();
+    }
+    
+    // Resume the exam and persist accumulated pause duration
+    function resumeExam() {
+        if (!TimerService.isTimerPaused()) return;
+        
+        const examId = ExamApi.getExamId();
+        if (!examId) return;
+        
+        const savedPausedAt = pausedAtTimestamp || Number(examInfo.info?.events?.pausedAt) || null;
+        const deltaMs = savedPausedAt ? Math.max(0, Date.now() - savedPausedAt) : 0;
+        const previousTotalPausedMs = Number(examInfo.info?.events?.totalPausedMs) || 0;
+        const newTotalPausedMs = previousTotalPausedMs + deltaMs;
+        
+        pausedAtTimestamp = null;
+        
+        // Update local exam info
+        if (!examInfo.info) examInfo.info = {};
+        if (!examInfo.info.events) examInfo.info.events = {};
+        examInfo.info.events.pausedAt = null;
+        examInfo.info.events.totalPausedMs = newTotalPausedMs;
+        
+        // Persist resume state to backend
+        ExamApi.trackExamEvent(examId, {
+            pausedAt: null,
+            totalPausedMs: newTotalPausedMs
+        });
+        
+        // Hide modal and resume timer
+        pauseExamModal.hide();
+        TimerService.resumeTimer();
+        
+        // Re-acquire wake lock
+        WakeLockService.acquireWakeLock();
+    }
+    
+    // Setup two-way clipboard bridge between host and remote desktop
+    function setupClipboardBridge() {
+        if (!clipboardBridgeBtn) return;
+
+        const setStatus = (message, isError = false) => {
+            if (!clipboardBridgeStatus) return;
+            clipboardBridgeStatus.textContent = message;
+            clipboardBridgeStatus.className = `small mt-2 ${isError ? 'text-danger' : 'text-success'}`;
+        };
+
+        clipboardBridgeBtn.addEventListener('click', () => {
+            if (clipboardBridgeStatus) {
+                clipboardBridgeStatus.textContent = '';
+            }
+            clipboardModal.show();
+            setTimeout(() => {
+                if (clipboardBridgeText) clipboardBridgeText.focus();
+            }, 250);
+        });
+
+        if (sendClipboardBtn) {
+            sendClipboardBtn.addEventListener('click', async () => {
+                const content = clipboardBridgeText ? clipboardBridgeText.value : '';
+                if (!content) {
+                    setStatus('Please paste some text before sending.', true);
+                    return;
+                }
+                sendClipboardBtn.disabled = true;
+                try {
+                    await ClipboardService.copyToRemoteClipboard(content);
+                    setStatus('Sent to exam clipboard! Use Ctrl+Shift+V (terminal) or Ctrl+V (editor/browser).');
+                } catch (err) {
+                    setStatus('Failed to send text to exam clipboard.', true);
+                } finally {
+                    sendClipboardBtn.disabled = false;
+                }
+            });
+        }
+
+        if (getClipboardBtn) {
+            getClipboardBtn.addEventListener('click', async () => {
+                getClipboardBtn.disabled = true;
+                try {
+                    const content = await ClipboardService.readFromRemoteClipboard();
+                    if (clipboardBridgeText) {
+                        clipboardBridgeText.value = content;
+                        clipboardBridgeText.select();
+                    }
+                    if (!content) {
+                        setStatus('Exam clipboard is currently empty.', true);
+                        return;
+                    }
+                    const copied = await ClipboardService.copyTextToHost(content);
+                    setStatus(copied
+                        ? 'Fetched from exam and copied to your host clipboard!'
+                        : 'Fetched from exam. Press Ctrl+C to copy to your host clipboard.');
+                } catch (err) {
+                    setStatus('Failed to read from exam clipboard.', true);
+                } finally {
+                    getClipboardBtn.disabled = false;
+                }
+            });
+        }
+
+        if (copyToHostBtn) {
+            copyToHostBtn.addEventListener('click', async () => {
+                const content = clipboardBridgeText ? clipboardBridgeText.value : '';
+                if (!content) {
+                    setStatus('Nothing to copy.', true);
+                    return;
+                }
+                const copied = await ClipboardService.copyTextToHost(content);
+                setStatus(copied
+                    ? 'Copied to your host clipboard!'
+                    : 'Could not auto-copy. Select the text and press Ctrl+C.', !copied);
+            });
+        }
+
+        if (clearClipboardBtn) {
+            clearClipboardBtn.addEventListener('click', () => {
+                if (clipboardBridgeText) {
+                    clipboardBridgeText.value = '';
+                    clipboardBridgeText.focus();
+                }
+                if (clipboardBridgeStatus) {
+                    clipboardBridgeStatus.textContent = '';
+                }
+            });
+        }
+    }
+
     // Function to clean up resources when page is unloaded
     function cleanupResources() {
         // Release wake lock

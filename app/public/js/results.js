@@ -1,4 +1,7 @@
-document.addEventListener('DOMContentLoaded', function() {
+import { escapeHtml, renderQuestionPromptBlock } from './components/question-service.js';
+import { setupInlineCodeCopy } from './components/clipboard-service.js';
+
+function init() {
     // DOM elements
     const pageLoader = document.getElementById('pageLoader');
     const errorMessage = document.getElementById('errorMessage');
@@ -11,16 +14,52 @@ document.addEventListener('DOMContentLoaded', function() {
     const totalPossibleScoreElement = document.getElementById('totalPossibleScore');
     const rankTextElement = document.getElementById('rankText');
     const rankBadgeElement = document.getElementById('rankBadge');
+    const questionsToolbar = document.getElementById('questionsToolbar');
+    const toggleAllPromptsBtn = document.getElementById('toggleAllPromptsBtn');
     const questionsContainer = document.getElementById('questionsContainer');
     const dashboardBtn = document.getElementById('dashboardBtn');
     const reEvaluateBtn = document.getElementById('reEvaluateBtn');
     const currentExamBtn = document.getElementById('currentExamBtn');
     const terminateBtn = document.getElementById('terminateBtn');
     const viewAnswersBtn = document.getElementById('viewAnswersBtn');
+
+    setupInlineCodeCopy();
+
+    function syncToggleAllPromptsButton() {
+        if (!toggleAllPromptsBtn) return;
+        const promptElements = Array.from(questionsContainer.querySelectorAll('details.question-prompt'));
+        if (promptElements.length === 0) {
+            if (questionsToolbar) questionsToolbar.style.display = 'none';
+            return;
+        }
+        if (questionsToolbar) questionsToolbar.style.display = 'flex';
+        const anyOpen = promptElements.some((el) => el.open);
+        toggleAllPromptsBtn.innerHTML = anyOpen
+            ? '<i class="fas fa-eye-slash"></i> Hide All Prompts'
+            : '<i class="fas fa-eye"></i> Show All Prompts';
+    }
+
+    if (toggleAllPromptsBtn) {
+        toggleAllPromptsBtn.addEventListener('click', () => {
+            const promptElements = Array.from(questionsContainer.querySelectorAll('details.question-prompt'));
+            const anyOpen = promptElements.some((el) => el.open);
+            promptElements.forEach((el) => {
+                el.open = !anyOpen;
+            });
+            syncToggleAllPromptsButton();
+        });
+    }
+
+    // `toggle` on <details> does not bubble, so listen in capture phase
+    questionsContainer.addEventListener('toggle', (event) => {
+        if (event.target && event.target.matches && event.target.matches('details.question-prompt')) {
+            syncToggleAllPromptsButton();
+        }
+    }, true);
     
     // Configuration for polling
-    const POLLING_INTERVAL = 2000; // 5 seconds
-    const MAX_POLLING_TIME = 100000; // 10 minutes (600 seconds)
+    const POLLING_INTERVAL = 2000; // 2 seconds
+    const MAX_POLLING_TIME = 600000; // 10 minutes (600 seconds)
     let pollingStartTime = 0;
     let pollingTimer = null;
     let currentExamId = null; // Store the current exam ID
@@ -154,8 +193,7 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(error => {
             console.error('Error starting re-evaluation:', error);
-            reEvaluateBtn.disabled = false;
-            reEvaluateBtn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>Re-evaluate Exam';
+            resetReEvaluateButton();
             showError('Failed to start re-evaluation: ' + error.message);
         });
     }
@@ -202,8 +240,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
+    // Reset the Re-evaluate button state if it was disabled
+    function resetReEvaluateButton() {
+        if (reEvaluateBtn && reEvaluateBtn.disabled) {
+            reEvaluateBtn.disabled = false;
+            reEvaluateBtn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>Re-evaluate Exam';
+        }
+    }
+
     // Start polling for exam results
     function startPolling(examId) {
+        stopPolling();
+
         // Save the start time for tracking elapsed time
         pollingStartTime = Date.now();
         
@@ -235,6 +283,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Check if we've exceeded maximum polling time
         if (Date.now() - pollingStartTime > MAX_POLLING_TIME) {
             stopPolling();
+            resetReEvaluateButton();
             showError('Exam evaluation is taking longer than expected. Please try again later.');
             return;
         }
@@ -260,6 +309,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     updateLoaderMessage('Evaluation in progress... (typically takes 2-3 minutes)');
                 } else if (data.status === 'EVALUATION_FAILED') {
                     stopPolling();
+                    resetReEvaluateButton();
                     showError('Exam evaluation failed. Please contact support.');
                 } else {
                     // For any other status, show appropriate message
@@ -294,8 +344,10 @@ document.addEventListener('DOMContentLoaded', function() {
         resultsContent.style.display = 'none';
         
         const apiUrl = `/facilitator/api/v1/exams/${examId}/result`;
-        
-        fetch(apiUrl)
+        const questionsPromise = fetch(`/facilitator/api/v1/exams/${examId}/questions`)
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null);
+        const resultPromise = fetch(apiUrl)
             .then(response => {
                 if (!response.ok) {
                     if (response.status === 404) {
@@ -305,16 +357,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     throw new Error(`HTTP error! Status: ${response.status}`);
                 }
                 return response.json();
-            })
-            .then(data => {
+            });
+        
+        Promise.all([resultPromise, questionsPromise])
+            .then(([data, questionsData]) => {
                 if (data && data.data) {
-                    renderExamResults(data.data);
-                    
-                    // Reset the Re-evaluate button state if it was disabled
-                    if (reEvaluateBtn.disabled) {
-                        reEvaluateBtn.disabled = false;
-                        reEvaluateBtn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>Re-evaluate Exam';
+                    const questionsById = new Map();
+                    if (questionsData && Array.isArray(questionsData.questions)) {
+                        questionsData.questions.forEach(q => {
+                            questionsById.set(String(q.id), q);
+                        });
                     }
+                    renderExamResults(data.data, questionsById);
+                    resetReEvaluateButton();
                 } else if (data && data.status === 'polling_started') {
                     // This is a special status returned by checkResultsStatus
                     // Polling has been started, so we just wait
@@ -325,12 +380,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(error => {
                 console.error('Error loading exam results:', error);
                 showError(error.message || 'Failed to load exam results');
-                
-                // Reset the Re-evaluate button state if it was disabled
-                if (reEvaluateBtn.disabled) {
-                    reEvaluateBtn.disabled = false;
-                    reEvaluateBtn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>Re-evaluate Exam';
-                }
+                resetReEvaluateButton();
             });
     }
     
@@ -362,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Render exam results
-    function renderExamResults(results) {
+    function renderExamResults(results, questionsById = new Map()) {
         // Update basic info
         examIdElement.textContent = `Exam ID: ${results.examId}`;
         completedAtElement.textContent = `Completed: ${formatDate(results.completedAt)}`;
@@ -391,6 +441,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 return idA - idB;
             });
             
+            const pickValue = (primary, fallback) => {
+                if (primary !== undefined && primary !== null && String(primary).trim() !== '') {
+                    return primary;
+                }
+                return fallback;
+            };
+            
             sortedQuestions.forEach(question => {
                 // Sort verification steps by ID
                 const sortedVerifications = [...question.verificationResults].sort((a, b) => {
@@ -403,6 +460,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 const questionScore = sortedVerifications.reduce((total, v) => total + v.score, 0);
                 const questionPossibleScore = sortedVerifications.reduce((total, v) => total + v.weightage, 0);
                 
+                const sourceQuestion = questionsById.get(String(question.id)) || {};
+                const mergedQuestion = {
+                    ...sourceQuestion,
+                    ...question,
+                    question: pickValue(question.question, sourceQuestion.question),
+                    namespace: pickValue(question.namespace, sourceQuestion.namespace),
+                    machineHostname: pickValue(question.machineHostname, sourceQuestion.machineHostname),
+                    context: pickValue(question.context, sourceQuestion.context),
+                    concepts: (Array.isArray(question.concepts) && question.concepts.length > 0)
+                        ? question.concepts
+                        : (sourceQuestion.concepts || [])
+                };
+                
                 // Create question card
                 const questionCard = document.createElement('div');
                 questionCard.className = 'question-card';
@@ -411,7 +481,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const questionHeader = document.createElement('div');
                 questionHeader.className = 'question-header';
                 questionHeader.innerHTML = `
-                    <h3 class="question-title">Question ${question.id}</h3>
+                    <h3 class="question-title">Question ${escapeHtml(String(question.id ?? ''))}</h3>
                     <div class="question-score">${questionScore} of ${questionPossibleScore}</div>
                 `;
                 
@@ -425,7 +495,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     item.className = 'verification-item';
                     
                     item.innerHTML = `
-                        <div class="verification-description">${verification.description}</div>
+                        <div class="verification-description">${escapeHtml(String(verification.description ?? ''))}</div>
                         <div class="verification-status ${verification.validAnswer ? 'status-success' : 'status-failure'}">
                             ${verification.validAnswer ? 
                                 '<i class="fas fa-check-circle"></i>' : 
@@ -438,6 +508,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 // Assemble question card
                 questionCard.appendChild(questionHeader);
+                const promptHtml = renderQuestionPromptBlock(mergedQuestion, {
+                    summaryLabel: 'Question Prompt',
+                    open: true,
+                    className: 'question-prompt'
+                });
+                if (promptHtml) {
+                    questionCard.insertAdjacentHTML('beforeend', promptHtml);
+                }
                 questionCard.appendChild(verificationList);
                 
                 // Add to container
@@ -447,13 +525,15 @@ document.addEventListener('DOMContentLoaded', function() {
             questionsContainer.innerHTML = '<p>No evaluation results available</p>';
         }
         
+        syncToggleAllPromptsButton();
+        
         // Hide loader and show content
         pageLoader.style.display = 'none';
         resultsContent.style.display = 'block';
     }
     
     // Add retry button event listener
-    retryButton.addEventListener('click', fetchExamResults);
+    retryButton.addEventListener('click', () => fetchExamResults(currentExamId));
     
     // Start by fetching exam results
     fetchExamResults();
@@ -462,4 +542,10 @@ document.addEventListener('DOMContentLoaded', function() {
     window.addEventListener('beforeunload', () => {
         stopPolling();
     });
-}); 
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+} 

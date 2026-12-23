@@ -4,10 +4,12 @@
  */
 
 let timerDuration = 120; // Default timer duration in minutes
+let remainingSeconds = 120 * 60; // Remaining time in seconds
 let timerInterval = null;
 let timerElement = null;
 let onTimerEndCallback = null;
 let isTimerRunning = false;
+let isPaused = false;
 const timeThresholds = [30, 10, 0]; // Time thresholds in minutes
 let timeThresholdCallbacks = {}; // Callbacks for time thresholds
 let processedThresholds = new Set(); // Track which thresholds have been processed
@@ -18,8 +20,21 @@ let processedThresholds = new Set(); // Track which thresholds have been process
  */
 function setTimerDuration(duration) {
     timerDuration = duration;
+    remainingSeconds = Math.max(0, Math.round(duration * 60));
     // Reset processed thresholds when timer duration changes
     processedThresholds.clear();
+}
+
+/**
+ * Format seconds as MM:SS
+ * @param {number} totalSeconds - Total seconds remaining
+ * @returns {string} Formatted time string
+ */
+function formatTime(totalSeconds) {
+    const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(safeSeconds / 60);
+    const seconds = safeSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 /**
@@ -39,14 +54,31 @@ function getRemainingTime() {
 }
 
 /**
- * Calculate remaining exam time based on exam info
- * @param {Object} examInfo - The exam information object
- * @returns {number} Remaining time in minutes
+ * Get remaining time in seconds
+ * @returns {number} Remaining time in seconds
  */
-function calculateRemainingTime(examInfo) {
+function getRemainingSeconds() {
+    return remainingSeconds;
+}
+
+/**
+ * Check if the timer is currently paused
+ * @returns {boolean}
+ */
+function isTimerPaused() {
+    return isPaused;
+}
+
+/**
+ * Calculate remaining exam time in seconds based on exam info
+ * Accounts for accumulated pause duration and active pause timestamp.
+ * @param {Object} examInfo - The exam information object
+ * @returns {number} Remaining time in seconds
+ */
+function calculateRemainingSeconds(examInfo) {
     // If exam hasn't started yet or no duration set, return default
     if (!examInfo.info?.examDurationInMinutes) {
-        return getRemainingTime();
+        return getRemainingTime() * 60;
     }
     
     // Check if exam has ended
@@ -63,28 +95,44 @@ function calculateRemainingTime(examInfo) {
         if (typeof startTime === 'string') {
             startTime = parseInt(startTime, 10);
         }
+
+        const totalPausedMs = Number(examInfo.info.events.totalPausedMs) || 0;
+        let pausedAt = examInfo.info.events.pausedAt;
+        if (typeof pausedAt === 'string') {
+            pausedAt = parseInt(pausedAt, 10);
+        }
+        const effectiveNow = (pausedAt && !Number.isNaN(pausedAt)) ? pausedAt : Date.now();
         
         // Debug log to identify the issue
         console.log('Start time (epoch):', startTime);
-        console.log('Current time (epoch):', Date.now());
+        console.log('Effective time (epoch):', effectiveNow);
+        console.log('Total paused (ms):', totalPausedMs);
         console.log('Exam duration (minutes):', examInfo.info.examDurationInMinutes);
         
         const durationMs = examInfo.info.examDurationInMinutes * 60 * 1000;
-        const elapsedMs = Date.now() - startTime;
+        const elapsedMs = Math.max(0, effectiveNow - startTime - totalPausedMs);
         const remainingMs = Math.max(0, durationMs - elapsedMs);
         
         // Debug log for troubleshooting
         console.log('Duration (ms):', durationMs);
         console.log('Elapsed (ms):', elapsedMs);
         console.log('Remaining (ms):', remainingMs);
-        console.log('Remaining (minutes):', Math.ceil(remainingMs / (60 * 1000)));
+        console.log('Remaining (seconds):', Math.ceil(remainingMs / 1000));
         
-        // Convert ms to minutes
-        return Math.ceil(remainingMs / (60 * 1000));
+        return Math.ceil(remainingMs / 1000);
     }
     
     // Default: return full duration if exam hasn't started
-    return examInfo.info.examDurationInMinutes;
+    return examInfo.info.examDurationInMinutes * 60;
+}
+
+/**
+ * Calculate remaining exam time based on exam info
+ * @param {Object} examInfo - The exam information object
+ * @returns {number} Remaining time in minutes
+ */
+function calculateRemainingTime(examInfo) {
+    return Math.ceil(calculateRemainingSeconds(examInfo) / 60);
 }
 
 /**
@@ -93,16 +141,27 @@ function calculateRemainingTime(examInfo) {
  * @param {number} minutes - Timer duration in minutes
  * @param {Object} options - Optional configuration
  * @param {Function} options.onTimerEnd - Callback function when timer ends
+ * @param {number} options.remainingSeconds - Exact remaining seconds (optional)
  */
 function initTimer(element, minutes, options = {}) {
     timerElement = element;
     timerDuration = minutes;
+    remainingSeconds = typeof options.remainingSeconds === 'number'
+        ? Math.max(0, Math.floor(options.remainingSeconds))
+        : Math.max(0, Math.round(minutes * 60));
     onTimerEndCallback = options.onTimerEnd;
+    isPaused = false;
     
     // Reset processed thresholds when initializing new timer
     processedThresholds.clear();
     
-    updateTimerDisplay(minutes);
+    if (timerElement) {
+        timerElement.classList.remove('timer-paused');
+    }
+    
+    const mins = Math.floor(remainingSeconds / 60);
+    const secs = remainingSeconds % 60;
+    updateTimerDisplay(mins, secs);
 }
 
 /**
@@ -135,15 +194,18 @@ function checkTimeThresholds(remainingMinutes, remainingSeconds) {
 function startTimer() {
     if (isTimerRunning) return;
     isTimerRunning = true;
-    
-    let remainingSeconds = timerDuration * 60;
+    isPaused = false;
+    if (timerElement) {
+        timerElement.classList.remove('timer-paused');
+    }
     
     timerInterval = setInterval(() => {
         remainingSeconds--;
         
         if (remainingSeconds <= 0) {
+            remainingSeconds = 0;
             stopTimer();
-            updateTimerDisplay(0);
+            updateTimerDisplay(0, 0);
             
             if (onTimerEndCallback) {
                 onTimerEndCallback();
@@ -162,13 +224,40 @@ function startTimer() {
 }
 
 /**
+ * Pause the timer while preserving remaining seconds
+ */
+function pauseTimer() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+    isTimerRunning = false;
+    isPaused = true;
+    if (timerElement) {
+        timerElement.classList.add('timer-paused');
+    }
+}
+
+/**
+ * Resume a paused timer from the saved remaining seconds
+ */
+function resumeTimer() {
+    if (!isPaused || remainingSeconds <= 0) return;
+    startTimer();
+}
+
+/**
  * Stop the timer
  */
 function stopTimer() {
     if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
-        isTimerRunning = false;
+    }
+    isTimerRunning = false;
+    isPaused = false;
+    if (timerElement) {
+        timerElement.classList.remove('timer-paused');
     }
 }
 
@@ -178,6 +267,7 @@ function stopTimer() {
 function resetTimer() {
     stopTimer();
     timerDuration = 120; // Reset to default
+    remainingSeconds = timerDuration * 60;
     processedThresholds.clear();
     if (timerElement) {
         updateTimerDisplay(timerDuration);
@@ -209,9 +299,15 @@ function updateTimerDisplay(minutes, seconds = 0) {
 export {
     setTimerDuration,
     getRemainingTime,
+    getRemainingSeconds,
+    isTimerPaused,
+    formatTime,
+    calculateRemainingSeconds,
     calculateRemainingTime,
     initTimer,
     startTimer,
+    pauseTimer,
+    resumeTimer,
     stopTimer,
     resetTimer,
     registerTimeThresholdCallbacks

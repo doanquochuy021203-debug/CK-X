@@ -64,6 +64,40 @@ function initTerminal(containerElement, isActive = false) {
     // Open the terminal in the container
     terminal.open(terminalContainer);
     fitAddon.fit();
+
+    // Support Ctrl+Shift+C (copy selection) and Ctrl+Shift+V (paste from host)
+    terminal.attachCustomKeyEventHandler((event) => {
+        if (event.type !== 'keydown') return true;
+        if (event.ctrlKey && event.shiftKey && event.code === 'KeyC') {
+            const selection = terminal.getSelection();
+            if (selection) {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(selection).catch(() => {});
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = selection;
+                    ta.style.position = 'fixed';
+                    ta.style.top = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+            }
+            return false;
+        }
+        if (event.ctrlKey && event.shiftKey && event.code === 'KeyV') {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                navigator.clipboard.readText().then((text) => {
+                    if (text && socket && socket.connected) {
+                        socket.emit('data', text);
+                    }
+                }).catch(() => {});
+            }
+            return false;
+        }
+        return true;
+    });
     
     // Connect to Socket.io server
     connectToSocketIO();
