@@ -13,7 +13,7 @@ configs=(); indices=()
 for i in $(seq 0 $((count - 1))); do
   name=$(jq -r ".[$i].name // empty" "$spec_file"); workers=$(jq -r ".[$i].workers // empty" "$spec_file"); cni=$(jq -r ".[$i].cni // empty" "$spec_file")
   subnet=$(jq -r ".[$i].podSubnet // \"10.$((244 + i)).0.0/16\"" "$spec_file"); port=$((6443 + i))
-  if [[ ! "$name" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ || ! "$workers" =~ ^[0-9]+$ || ( "$cni" != calico && "$cni" != none ) ]]; then echo "ERROR: invalid cluster entry at index $i"; exit 2; fi
+  if [[ ! "$name" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ || ! "$workers" =~ ^[0-9]+$ || ( "$cni" != calico && "$cni" != none && "$cni" != kindnet ) ]]; then echo "ERROR: invalid cluster entry at index $i"; exit 2; fi
   version=$(jq -r ".[$i].version // \"v1.37.0\"" "$spec_file"); cps=$(jq -r ".[$i].controlPlanes // 1" "$spec_file"); upgrade=$(jq -r ".[$i].upgradeTarget // empty" "$spec_file")
   case "$version" in v1.37.0) image="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5" ;; v1.36.4) image="kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed" ;; *) echo "ERROR: invalid cluster entry at index $i: unsupported version '$version' (v1.37.0 or v1.36.4)"; exit 2 ;; esac
   [[ "$cps" == 1 || "$cps" == 3 ]] || { echo "ERROR: invalid cluster entry at index $i: controlPlanes must be 1 or 3"; exit 2; }
@@ -24,6 +24,11 @@ for i in $(seq 0 $((count - 1))); do
   for _ in $(seq 2 "$cps"); do node_lines+="$cp_block"; done
   for _ in $(seq 1 "$workers"); do node_lines+="  - role: worker"$'\n'; [[ "$version" == v1.37.0 ]] || node_lines+="    image: $image"$'\n'; done
   sed -e "s/{{NAME}}/$name/" -e "s/{{PORT}}/$port/" -e "s#{{POD_SUBNET}}#$subnet#" -e "s#{{IMAGE}}#$image#" -e '/{{WORKERS}}/d' "$tmpl" > "$cfg"
+  if [[ "$cni" == kindnet ]]; then sed -i 's/disableDefaultCNI: true/disableDefaultCNI: false/' "$cfg"; fi
+  if jq -e ".[$i].audit == true" "$spec_file" >/dev/null; then
+    [[ "$cps" == 1 ]] || { echo "ERROR: audit requires one control plane"; exit 2; }
+    cat /opt/ckx/templates/kind-audit.yaml.tmpl >> "$cfg" || exit 1
+  fi
   printf '%s' "$node_lines" >> "$cfg"
   ports[$name]=$port; configs+=("$name"); indices+=("$i")
   echo "Creating $name (version=$version controlPlanes=$cps workers=$workers cni=$cni subnet=$subnet port=$port${upgrade:+ upgradeTarget=$upgrade})"
@@ -87,6 +92,8 @@ setup_cluster() { # <cluster> <index>
   if [[ "$cni" == calico ]]; then
     sed -e 's|# - name: CALICO_IPV4POOL_CIDR|- name: CALICO_IPV4POOL_CIDR|' -e "s|#   value: \"192.168.0.0/16\"|  value: \"$subnet\"|" /opt/ckx/addons/calico-v3.33.1.yaml > "/tmp/$name.calico.yaml"
     apply_calico "$name" || return 1
+  fi
+  if [[ "$cni" != none ]]; then
     echo "Waiting up to 300s for $name nodes to become Ready"
     run_addon "$name" nodes-ready kubectl --context "$ctx" wait --for=condition=Ready nodes --all --timeout=300s || return 1
   fi

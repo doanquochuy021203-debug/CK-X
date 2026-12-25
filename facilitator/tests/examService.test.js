@@ -33,4 +33,21 @@ describe('Exam Service configuration validation', () => {
     expect(jumphostService.setupExamEnvironment).not.toHaveBeenCalled();
     expect(redisClient.persistExamInfo).not.toHaveBeenCalled();
   });
+
+  it('ignores a submitted duration for a lab configured without a timer', async () => {
+    fs.readFileSync.mockReturnValueOnce(JSON.stringify({ lab: 'practice', untimed: true }));
+    const result = await examService.createExam({ assetPath: 'assets/exams/test', examDurationInMinutes: 120 });
+    expect(result.success).toBe(true);
+    const [, saved] = redisClient.persistExamInfo.mock.calls[0];
+    expect(saved.untimed).toBe(true);
+    expect(saved).not.toHaveProperty('examDurationInMinutes');
+  });
+
+  it('keeps a timed lab timed even if the client requests unlimited time', async () => {
+    const result = await examService.createExam({ assetPath: 'assets/exams/test', untimed: true, examDurationInMinutes: 60 });
+    expect(result.success).toBe(true);
+    const [, saved] = redisClient.persistExamInfo.mock.calls[0];
+    expect(saved).not.toHaveProperty('untimed');
+    expect(saved.examDurationInMinutes).toBe(60);
+  });
 });

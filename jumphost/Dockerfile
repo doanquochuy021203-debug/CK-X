@@ -110,7 +110,7 @@ RUN chmod +x /usr/local/bin/ckx-node && mkdir -p /home/candidate/.ssh && printf 
   '  StrictHostKeyChecking no' \
   '  UserKnownHostsFile /dev/null' \
   '' \
-  'Host cka-c1 cka-c2 cka-c3' \
+  'Host cka-c1 cka-c2 cka-c3 cka-c4 cka-c5' \
   '  HostName localhost' \
   '  RequestTTY yes' \
   '  RemoteCommand CKX_HOST=%n KUBECONFIG=/home/candidate/.kube/%n.kubeconfig exec bash -l' \

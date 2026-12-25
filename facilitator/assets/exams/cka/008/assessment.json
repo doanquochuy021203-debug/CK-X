@@ -1,0 +1,1240 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "exercise-01",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-01` and a Pod named `web` in it. Use image `nginx:1.27` and labels `app=web` and `tier=frontend`. Request 64Mi of memory and 100m of CPU. Limit memory to 128Mi and CPU to 250m.\n\nVerify the Pod is running and check its labels. Get its IP address with `-o wide` and save just that address in `/tmp/exam/01/ip`. Add `version=v1` to the running Pod and remove the `tier` label.",
+      "concepts": [
+        "WL-5",
+        "Pod resources",
+        "labels"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Ready web Pod uses the required image and final labels, and its IP was identified",
+          "verificationScriptFile": "q01_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Container requests and limits match the specified CPU and memory",
+          "verificationScriptFile": "q01_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "exercise-02",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-02` and a Pod named `logger` in it with a native sidecar container and a main application container sharing an `emptyDir` volume named `log-volume`:\n\n- Native sidecar (init container) named `log-agent` using image `busybox:1.36`:\n  - Set `restartPolicy: Always` on the init container.\n  - Run `tail -F /var/log/app/app.log` so it waits for the file to appear and follows it.\n  - Mount `log-volume` at `/var/log/app`.\n- Main container named `app` using image `busybox:1.36`:\n  - Append a log line to `/var/log/app/app.log` every 3 seconds (for example, `$(date) - app running`).\n  - Mount `log-volume` at `/var/log/app`.\n\nVerify that both containers are running and Ready (`2/2`), and check the `log-agent` container logs to confirm the streamed log lines appear.",
+      "concepts": [
+        "WL-4",
+        "TS-4",
+        "native sidecar",
+        "initContainers",
+        "emptyDir",
+        "logging"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Pod logger is Ready in exercise-02 with busybox:1.36 containers sharing emptyDir log-volume at /var/log/app",
+          "verificationScriptFile": "q02_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "log-agent is a running native sidecar initContainer using tail -F on /var/log/app/app.log",
+          "verificationScriptFile": "q02_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "app writes to /var/log/app/app.log and those lines stream into log-agent logs",
+          "verificationScriptFile": "q02_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "exercise-03",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-03`, then create the following resources inside it:\n\n1. A ConfigMap named `app-config` with:\n   - `APP_MODE=production`\n   - `LOG_LEVEL=debug`\n2. A Secret named `db-creds` with:\n   - `DB_USER=admin`\n   - `DB_PASS=s3cretP@ss`\n3. A Pod named `app` using image `busybox:1.36` and command `sleep 3600` that:\n   - Loads `APP_MODE` and `LOG_LEVEL` from ConfigMap `app-config` as environment variables.\n   - Loads `DB_USER` and `DB_PASS` from Secret `db-creds` as environment variables.\n   - Mounts all keys of ConfigMap `app-config` as files under `/etc/config/`.\n\nVerify the environment variables are set inside the Pod and the mounted files exist at `/etc/config/`.",
+      "concepts": [
+        "WL-2",
+        "ConfigMap",
+        "Secret",
+        "envFrom",
+        "volumeMounts"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ConfigMap app-config and Secret db-creds exist in exercise-03 with exact keys and values",
+          "verificationScriptFile": "q03_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Ready app Pod loads all ConfigMap and Secret keys from app-config and db-creds as environment variables",
+          "verificationScriptFile": "q03_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "app Pod mounts ConfigMap app-config at /etc/config with readable APP_MODE and LOG_LEVEL files",
+          "verificationScriptFile": "q03_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "exercise-04",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-04` and configure RBAC as follows:\n\n1. Create a ServiceAccount named `dev-sa` in namespace `exercise-04`.\n2. Create a Role named `pod-manager` in namespace `exercise-04` that allows:\n   - `get`, `list`, `watch`, `create`, and `delete` on `pods` (core API group).\n   - `get` and `list` on `services` (core API group).\n3. Create a RoleBinding named `dev-pod-access` in namespace `exercise-04` binding Role `pod-manager` to ServiceAccount `dev-sa`.\n4. Create a ClusterRole named `node-viewer` that allows `get` and `list` on `nodes`.\n5. Create a ClusterRoleBinding named `dev-node-access` binding ClusterRole `node-viewer` to ServiceAccount `dev-sa` in namespace `exercise-04`.\n\nVerify with authorization checks that:\n- `dev-sa` can list pods in `exercise-04`, cannot list pods in `default`, and cannot delete services in `exercise-04`.\n- `dev-sa` can list nodes.\n- `dev-sa` cannot delete deployments in `exercise-04`, and inspect all permissions granted to `dev-sa` in `exercise-04`.",
+      "concepts": [
+        "CA-1",
+        "RBAC",
+        "ServiceAccount",
+        "Role",
+        "RoleBinding",
+        "ClusterRole",
+        "ClusterRoleBinding"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespace exercise-04, ServiceAccount dev-sa, Role pod-manager, and RoleBinding dev-pod-access are configured accurately",
+          "verificationScriptFile": "q04_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Namespaced RBAC authorization allows exact pod/service actions in exercise-04 and denies others",
+          "verificationScriptFile": "q04_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "ClusterRole node-viewer and ClusterRoleBinding dev-node-access allow get/list on nodes only",
+          "verificationScriptFile": "q04_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "exercise-05",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nNamespace `exercise-05` is pre-created with three running Pods:\n- `frontend` (`role=frontend`, image `busybox:1.36`)\n- `backend` (`role=backend`, image `nginx:1.27`, port `80`)\n- `attacker` (`role=attacker`, image `busybox:1.36`)\n\nPerform the following tasks:\n\n1. Inspect the Pods and confirm `frontend` can reach `backend` on port `80` by Pod IP before applying any policy.\n2. Create a NetworkPolicy named `backend-policy` in namespace `exercise-05` that:\n   - Selects Pods with label `role=backend`.\n   - Applies to both Ingress and Egress traffic.\n   - Allows Ingress only from Pods in `exercise-05` with label `role=frontend` on TCP port `80`.\n   - Allows Egress only to CoreDNS Pods (`k8s-app=kube-dns`) in namespace `kube-system` on UDP and TCP port `53`.\n3. Verify that:\n   - `frontend` can still reach `backend` by Pod IP on port `80`.\n   - `attacker` cannot reach `backend`.\n   - `backend` can still resolve DNS names while non-DNS egress is blocked.",
+      "concepts": [
+        "SN-2",
+        "SN-1",
+        "NetworkPolicy",
+        "Calico",
+        "DNS"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "NetworkPolicy backend-policy restricts backend ingress to role=frontend TCP/80 and egress to kube-system kube-dns UDP/TCP 53",
+          "verificationScriptFile": "q05_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Live ingress probes confirm frontend reaches backend:80, attacker is blocked, and frontend DNS still works",
+          "verificationScriptFile": "q05_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Live egress probes confirm backend reaches CoreDNS on UDP and TCP 53 while non-DNS egress is blocked",
+          "verificationScriptFile": "q05_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "exercise-06",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-06` and perform a Deployment rolling update and rollback:\n\n1. Create a Deployment named `webapp` in namespace `exercise-06` with:\n   - `3` replicas\n   - Image `nginx:1.28`\n   - Strategy `RollingUpdate` with `maxSurge: 1` and `maxUnavailable: 0`\n   - Record the change cause in annotation `kubernetes.io/change-cause`\n2. Wait until all 3 replicas are running and Ready.\n3. Update the Deployment image to `nginx:1.29` and update `kubernetes.io/change-cause`.\n4. Watch the rollout complete and inspect the rollout history (2 revisions).\n5. Roll back `webapp` to the previous revision (`nginx:1.28`) and verify the active image is `nginx:1.28` with 3 Ready replicas.",
+      "concepts": [
+        "WL-1",
+        "Deployment",
+        "rolling update",
+        "rollback",
+        "change-cause"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployment webapp is Ready 3/3 on nginx:1.28 with RollingUpdate (maxSurge 1, maxUnavailable 0) and change-cause",
+          "verificationScriptFile": "q06_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "ReplicaSet history proves webapp updated to nginx:1.29 and rolled back to nginx:1.28 at revision >= 3",
+          "verificationScriptFile": "q06_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "exercise-07",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-07` and deploy a StatefulSet workload, recording live JSON snapshots for the intermediate states before cleaning up the StatefulSet itself:\n\n1. Create a headless Service named `mysql` in `exercise-07` (`clusterIP: None`, port `3306`, named `mysql`, selector `app=mysql`).\n2. Create a StatefulSet named `mysql` in `exercise-07` with:\n   - `serviceName: mysql` and `3` replicas\n   - Pod label `app=mysql`\n   - Image `nginx:1.28` with container port `3306` named `mysql`\n   - `volumeClaimTemplates` entry named `data` (`ReadWriteOnce`, `1Gi`) mounted at `/data`\n3. Wait until `mysql-0`, `mysql-1`, and `mysql-2` start in order and are Ready with their PVCs bound. Save:\n   - `kubectl -n exercise-07 get statefulset mysql -o json` to `/tmp/exam/07/sts-3.json`\n   - `kubectl -n exercise-07 get pods -l app=mysql -o json` to `/tmp/exam/07/pods-3.json`\n   - The `nslookup mysql-0.mysql.exercise-07.svc.cluster.local` output from a temporary Pod (for example `busybox:1.37`) to `/tmp/exam/07/dns.txt`\n4. Delete Pod `mysql-1`, wait for it to respawn and become Ready with the same name and PVC, and save `kubectl -n exercise-07 get pod mysql-1 -o json` to `/tmp/exam/07/mysql-1-after.json`.\n5. Scale StatefulSet `mysql` up to `4` replicas, wait until all 4 are Ready, and save `kubectl -n exercise-07 get statefulset mysql -o json` to `/tmp/exam/07/sts-4.json`.\n6. Scale StatefulSet `mysql` down to `2` replicas, wait until it settles at 2 Ready replicas, and save `kubectl -n exercise-07 get statefulset mysql -o json` to `/tmp/exam/07/sts-2.json`.\n7. Delete StatefulSet `mysql` (leaving Service `mysql` and all 4 PVCs `data-mysql-0` through `data-mysql-3` intact) and confirm the PVCs persist in `Bound` state.",
+      "concepts": [
+        "WL-1",
+        "STO-3",
+        "StatefulSet",
+        "headless Service",
+        "volumeClaimTemplates",
+        "PVC persistence"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Headless Service mysql is live; sts-3.json, pods-3.json, and dns.txt confirm ordered Pods, PVCs, and DNS",
+          "verificationScriptFile": "q07_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Snapshots confirm mysql-1 respawned with same PVC/new UID and StatefulSet scaled 3 -> 4 -> 2",
+          "verificationScriptFile": "q07_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "StatefulSet mysql is deleted while all four Bound PVCs (data-mysql-0..3) persist in exercise-07",
+          "verificationScriptFile": "q07_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "exercise-08",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Use context `cka-c2`.\n\n1. List all nodes in the cluster and identify the worker node `cka-c2-worker`.\n2. Cordon `cka-c2-worker` so it shows `SchedulingDisabled`, and save `kubectl --context cka-c2 get node cka-c2-worker -o json` to `/tmp/exam/08/node-cordoned.json`.\n3. Create namespace `exercise-08` and deploy `drain-test` in it with image `nginx:1.27` and `3` replicas. Wait for all `3` replicas to be `Ready`, inspect where they were scheduled (none should land on `cka-c2-worker`), and save `kubectl --context cka-c2 -n exercise-08 get pods -o json` to `/tmp/exam/08/pods-before-drain.json`.\n4. Drain `cka-c2-worker` safely while handling DaemonSet-managed Pods and local `emptyDir` data.\n5. Confirm only DaemonSet Pods remain on `cka-c2-worker` and save `kubectl --context cka-c2 get pods -A --field-selector spec.nodeName=cka-c2-worker -o json` to `/tmp/exam/08/pods-after-drain.json`.\n6. Uncordon `cka-c2-worker` so it is `Ready` without `SchedulingDisabled`.\n7. Scale Deployment `drain-test` in `exercise-08` to `6` replicas, wait until all `6` replicas are `Ready` and Pods are also scheduled on `cka-c2-worker`, and save `kubectl --context cka-c2 -n exercise-08 get pods -o json` to `/tmp/exam/08/pods-after-scale.json`.",
+      "concepts": [
+        "CA-4",
+        "drain",
+        "cordon",
+        "uncordon",
+        "DaemonSet",
+        "eviction"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "node-cordoned.json captures cka-c2-worker cordoned and pods-before-drain.json shows 3 Ready drain-test Pods scheduled off cka-c2-worker",
+          "verificationScriptFile": "q08_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "pods-after-drain.json shows only DaemonSet Pods left on cka-c2-worker, and the worker is now uncordoned and Ready",
+          "verificationScriptFile": "q08_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Deployment drain-test runs 6 Ready nginx:1.27 replicas and pods-after-scale.json captures Pods scheduled on cka-c2-worker after uncordoning",
+          "verificationScriptFile": "q08_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "exercise-09",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Use context `cka-c2`.\n\nUpgrade the entire `cka-c2` cluster offline from `v1.36.4` to `v1.37.0` using the staged binaries in `/opt/k8s-v1.37.0/` on both `cka-c2-control-plane` and `cka-c2-worker` (`kubeadm`, `kubelet`, `kubectl`). Do not remove or disrupt the existing `upgrade-web` Deployment in namespace `exercise-09`.\n\n1. Check the current cluster and `kubeadm` versions.\n2. Upgrade the control-plane node `cka-c2-control-plane` first:\n   - Drain `cka-c2-control-plane` safely.\n   - Replace `/usr/bin/kubeadm` with `/opt/k8s-v1.37.0/kubeadm`, inspect the upgrade plan for `v1.37.0`, and apply the cluster upgrade to `v1.37.0`.\n   - Replace `/usr/bin/kubelet` and `/usr/bin/kubectl` from `/opt/k8s-v1.37.0/`, reload systemd, and restart `kubelet`.\n   - Uncordon `cka-c2-control-plane` and verify it is `Ready` at `v1.37.0`.\n3. Upgrade the worker node `cka-c2-worker` next:\n   - Drain `cka-c2-worker` safely.\n   - Replace `/usr/bin/kubeadm`, `/usr/bin/kubelet`, and `/usr/bin/kubectl` from `/opt/k8s-v1.37.0/`.\n   - Run the worker node kubeadm upgrade step, reload systemd, and restart `kubelet`.\n   - Uncordon `cka-c2-worker`.\n4. Verify both nodes are `Ready`, uncordoned, and report `v1.37.0`, and that `exercise-09/upgrade-web` remains `Available` with `2` ready replicas.",
+      "concepts": [
+        "CA-4",
+        "CA-3",
+        "kubeadm",
+        "upgrade",
+        "offline"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Control plane components and kubeadm-config are upgraded to v1.37.0 and Ready",
+          "verificationScriptFile": "q09_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "cka-c2-control-plane runs v1.37.0 kubeadm, kubectl, and active kubelet binaries",
+          "verificationScriptFile": "q09_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "cka-c2-worker runs v1.37.0 kubeadm, kubectl, and active kubelet binaries",
+          "verificationScriptFile": "q09_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Both nodes are Ready, uncordoned at v1.37.0, and exercise-09/upgrade-web has 2 ready replicas",
+          "verificationScriptFile": "q09_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate and manage a static Pod on worker node `cka-c1-worker` (never on another node):\n\n1. Inspect the kubelet configuration on `cka-c1-worker` to find the active `staticPodPath` and save just that directory path to `/tmp/exam/10/static-pod-path`.\n2. Create a static Pod manifest named `static-web.yaml` inside that directory on `cka-c1-worker` for a Pod named `static-web` in namespace `default` with label `app=static-web`, container image `nginx:1.27`, and `containerPort: 80`.\n3. Wait until `static-web-cka-c1-worker` appears `Ready` in `default` and save `kubectl --context cka-c1 -n default get pod static-web-cka-c1-worker -o json` to `/tmp/exam/10/created.json`.\n4. Delete `static-web-cka-c1-worker` via `kubectl` (not by removing the file), wait until kubelet recreates it as a new `Ready` Pod object, and save `kubectl --context cka-c1 -n default get pod static-web-cka-c1-worker -o json` to `/tmp/exam/10/recreated.json`.\n5. Delete the static Pod properly by removing its manifest file from `cka-c1-worker`, wait until `static-web-cka-c1-worker` is completely gone from the API server, and save `kubectl --context cka-c1 -n default get pods --field-selector metadata.name=static-web-cka-c1-worker -o json` to `/tmp/exam/10/deleted.json`.",
+      "concepts": [
+        "WL-4",
+        "CA-4",
+        "static pods",
+        "kubelet",
+        "manifests"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "static-pod-path matches cka-c1-worker kubelet config and created.json captures the Ready static-web-cka-c1-worker Pod",
+          "verificationScriptFile": "q10_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "recreated.json proves kubectl deletion triggered kubelet recreation with a new UID, and the manifest and mirror Pod are now removed",
+          "verificationScriptFile": "q10_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "exercise-11",
+      "machineHostname": "cka-c5",
+      "context": "cka-c5",
+      "question": "Use context `cka-c5`. Do not modify `cka-c5-worker2`.\n\nTroubleshoot all four cluster component scenarios:\n\n1. **Broken kubelet (`cka-c5-worker` only):** Node `cka-c5-worker` is `NotReady`. Inspect the kubelet status and logs on `cka-c5-worker`, restore the `kubelet` service, and verify `cka-c5-worker` returns to `Ready`.\n2. **Broken CoreDNS (`cka-c5-control-plane`):** CoreDNS Pods in `kube-system` are failing and DNS resolution from Pod `dns-test` in namespace `exercise-11` is broken. Inspect the CoreDNS Pods, logs, ConfigMap (`coredns`), and `kube-dns` Service endpoints, fix the root cause (keeping CoreDNS pinned to `cka-c5-control-plane`), restart CoreDNS, and verify `dns-test` resolves both `kubernetes.default.svc.cluster.local` and `svc-target.exercise-11.svc.cluster.local`.\n3. **`kube-proxy` verification (`cka-c5-worker` only):** Verify the `kube-proxy` DaemonSet and its Pod on `cka-c5-worker` are healthy, inspect its logs and ConfigMap (`kube-system/kube-proxy`), and check the node's dataplane rules for `exercise-11/svc-target`:\n   - Save the JSON of the `kube-proxy` Pod running on `cka-c5-worker` to `/tmp/exam/11/kube-proxy-pod.json`.\n   - Save the active proxy mode from ConfigMap `kube-system/kube-proxy` (`iptables` if empty, or `nftables`) to `/tmp/exam/11/kube-proxy-mode`.\n   - Save the matching `iptables-save` or `nft list ruleset` lines for `exercise-11/svc-target` (containing its `ClusterIP`) from `cka-c5-worker` to `/tmp/exam/11/svc-target-rules.txt`.\n4. **API server audit logs (`cka-c5-control-plane`):** Inspect `/etc/kubernetes/manifests/kube-apiserver.yaml` and the audit log:\n   - Save the exact `--audit-log-path` value to `/tmp/exam/11/audit-log-path`.\n   - Save the exact `--audit-policy-file` value to `/tmp/exam/11/audit-policy-file`.\n   - Find the RBAC-denied (`403`) JSON audit event where `system:serviceaccount:exercise-11:audit-reader` attempted to read `secrets` in namespace `exercise-11`, and save that single JSON event object to `/tmp/exam/11/denied-audit-event.json`.",
+      "concepts": [
+        "TS-1",
+        "TS-2",
+        "TS-5",
+        "SN-6",
+        "kubelet",
+        "CoreDNS",
+        "kube-proxy",
+        "audit logs"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "kubelet is active on cka-c5-worker and node cka-c5-worker is Ready",
+          "verificationScriptFile": "q11_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "CoreDNS is Ready on cka-c5-control-plane with ready kube-dns endpoints, and dns-test resolves kubernetes and svc-target",
+          "verificationScriptFile": "q11_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "kube-proxy on cka-c5-worker is Ready and its pod JSON, mode, and svc-target dataplane rules match live state",
+          "verificationScriptFile": "q11_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Audit log path, policy path, and RBAC 403 denied event JSON match kube-apiserver flags and live audit log",
+          "verificationScriptFile": "q11_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "exercise-12",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-12` and complete the static PersistentVolume/PersistentVolumeClaim lifecycle using node `cka-c1-worker`:\n\n1. Ensure the host directory `/data/exercise-12` exists on node `cka-c1-worker`.\n2. Create a PersistentVolume named `my-pv` with:\n   - Capacity: `1Gi`\n   - AccessMode: `ReadWriteOnce`\n   - StorageClass: `manual`\n   - `hostPath`: `/data/exercise-12`\n   - Reclaim policy: `Retain`\n3. Create a PersistentVolumeClaim named `my-pvc` in namespace `exercise-12` with:\n   - Request: `500Mi`\n   - AccessMode: `ReadWriteOnce`\n   - StorageClass: `manual`\n   Wait until `my-pvc` is `Bound` to `my-pv`, then save `kubectl -n exercise-12 get pvc my-pvc -o json` to `/tmp/exam/12/pvc-bound.json`.\n4. Create a Pod named `storage-consumer` in `exercise-12` using image `busybox:1.36` (running `sleep 3600`), scheduled on `cka-c1-worker`, mounting `my-pvc` at `/data`. Wait until it is Ready and save `kubectl -n exercise-12 get pod storage-consumer -o json` to `/tmp/exam/12/pod-before.json`.\n5. Inside `storage-consumer`, write `data persists` to `/data/test.txt`.\n6. Delete Pod `storage-consumer`, recreate it (again pinned to `cka-c1-worker` and mounting `my-pvc` at `/data`), wait until it is Ready, save `kubectl -n exercise-12 get pod storage-consumer -o json` to `/tmp/exam/12/pod-after.json`, and save the output of reading `/data/test.txt` from the recreated Pod to `/tmp/exam/12/test-after.txt`.\n7. Delete Pod `storage-consumer` and PVC `my-pvc`, leaving PV `my-pv` in the `Released` state.",
+      "concepts": [
+        "STO-2",
+        "STO-3",
+        "PersistentVolume",
+        "PersistentVolumeClaim",
+        "hostPath",
+        "Retain",
+        "Released"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "PV my-pv matches required spec and pvc-bound.json confirms my-pvc bound to my-pv",
+          "verificationScriptFile": "q12_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Both storage-consumer Pod snapshots ran on cka-c1-worker with distinct UIDs mounting my-pvc at /data",
+          "verificationScriptFile": "q12_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Data persisted across Pod recreation in test-after.txt and live on cka-c1-worker:/data/exercise-12/test.txt",
+          "verificationScriptFile": "q12_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Final state removes storage-consumer and my-pvc while preserving my-pv as Released with matching claimRef UID",
+          "verificationScriptFile": "q12_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "exercise-13",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nAdd the Bitnami chart repository (`https://charts.bitnami.com/bitnami`) to Helm and refresh its index. Install the NGINX chart `18.3.5` as release `web` in namespace `exercise-13`. Set `replicaCount` to `2`. Use the archived image `bitnamilegacy/nginx:1.27.3-debian-12-r5` and a ClusterIP Service for this cluster.\n\nVerify that the release is deployed and both Pods are running. Upgrade the release to `3` replicas, recording the change. Check that both revisions are in the history, then roll back to revision `1` and verify that the release runs two replicas again.",
+      "concepts": [
+        "CA-6",
+        "WL-1",
+        "Helm rollback"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Bitnami repository configured and first web release installed with two replicas",
+          "verificationScriptFile": "q13_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "A subsequent web revision requested three replicas",
+          "verificationScriptFile": "q13_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Release rolled back to revision 1 with two Ready NGINX replicas",
+          "verificationScriptFile": "q13_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "exercise-14",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate a Kustomize base and staging overlay under `/tmp/exam/14/kustomize-lab/`:\n\n```\n/tmp/exam/14/kustomize-lab/\n  base/\n    deployment.yaml\n    service.yaml\n    kustomization.yaml\n  overlays/\n    staging/\n      kustomization.yaml\n```\n\n1. In `base/`:\n   - `deployment.yaml`: a Deployment named `app` with image `nginx:1.27`, `1` replica, and container port `80`.\n   - `service.yaml`: a `ClusterIP` Service named `app-svc` targeting port `80` on `app`.\n   - `kustomization.yaml`: listing both `deployment.yaml` and `service.yaml`.\n2. In `overlays/staging/kustomization.yaml`:\n   - Reference `../../base`.\n   - Set namespace to `exercise-14`.\n   - Set `app` replicas to `3`.\n   - Add label `env: staging` across the resources and Pod template.\n3. Create namespace `exercise-14` and apply the staging overlay.\n4. Verify `3` Ready Pods are running in `exercise-14` with label `env=staging`, and `app-svc` routes to them.",
+      "concepts": [
+        "CA-6",
+        "Kustomize",
+        "overlay",
+        "Deployment",
+        "Service"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Kustomize base and staging overlay files exist and render the expected Deployment and Service manifests",
+          "verificationScriptFile": "q14_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Deployment app runs 3 Ready nginx:1.27 Pods labeled env=staging and app-svc has 3 ready endpoints",
+          "verificationScriptFile": "q14_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "exercise-15",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\n1. Create namespace `exercise-15`.\n2. Verify that the GatewayClass `envoy` exists in the cluster.\n3. Create a Gateway named `web-gateway` in namespace `exercise-15` that references GatewayClass `envoy` and listens on port `80` with protocol `HTTP`.\n4. Create a Deployment named `web` in namespace `exercise-15` using image `nginx:1.28` with `2` replicas.\n5. Expose the `web` Deployment with a ClusterIP Service named `web-svc` on port `80`.\n6. Create an HTTPRoute named `web-route` in namespace `exercise-15` that references `web-gateway` as its parent, matches path prefix `/`, and routes traffic to `web-svc` on port `80`.\n7. Verify that `web-gateway` reports `Programmed: True`, `web-route` is accepted and attached to `web-gateway`, and HTTP requests through the Gateway reach `web-svc`.",
+      "concepts": [
+        "SN-4",
+        "SN-3",
+        "Gateway API",
+        "HTTPRoute"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespace exercise-15, web Deployment (nginx:1.28, 2 ready replicas), and ClusterIP Service web-svc on port 80 with ready endpoints exist",
+          "verificationScriptFile": "q15_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Gateway web-gateway uses GatewayClass envoy on HTTP port 80, reports Accepted and Programmed True, and has an assigned address",
+          "verificationScriptFile": "q15_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "HTTPRoute web-route attaches to web-gateway, routes PathPrefix / to web-svc:80, and serves nginx over HTTP via the Gateway address",
+          "verificationScriptFile": "q15_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "namespace": "exercise-16",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\n1. Create namespace `exercise-16`.\n2. Verify that `metrics-server` is running and serving resource metrics in the cluster.\n3. Create a Deployment named `load-app` in namespace `exercise-16` using image `nginx:1.27` with `1` replica, CPU request `50m`, and CPU limit `100m`.\n4. Expose `load-app` with a ClusterIP Service named `load-svc` on port `80`.\n5. Create a HorizontalPodAutoscaler (`autoscaling/v2`) in namespace `exercise-16` targeting Deployment `load-app` with `minReplicas: 1`, `maxReplicas: 5`, and target CPU utilization `50%` (`type: Utilization`, `averageUtilization: 50`).\n6. Verify the HPA structure and confirm it reports valid CPU metrics (not `<unknown>`).\n7. Generate CPU load against `load-svc` (for example using its `ClusterIP` to avoid hammering CoreDNS), wait until the HPA scales `load-app` above `1` replica, and save the live HPA JSON during scale-up (`kubectl --context cka-c1 -n exercise-16 get hpa <name> -o json`) to `/tmp/exam/16/hpa-scaled.json`.\n8. Stop the load and observe the HPA scaling back down.",
+      "concepts": [
+        "WL-3",
+        "TS-3",
+        "HPA",
+        "metrics-server"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespace exercise-16, load-app Deployment (nginx:1.27, 50m CPU request, 100m CPU limit), and ClusterIP Service load-svc on port 80 with ready endpoints exist",
+          "verificationScriptFile": "q16_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "HorizontalPodAutoscaler targets Deployment load-app (min 1, max 5, 50% CPU Utilization) and reads live CPU metrics from metrics-server",
+          "verificationScriptFile": "q16_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Saved live HPA JSON (/tmp/exam/16/hpa-scaled.json) matches the live HPA UID and proves real scale-up above 1 replica without relying on expiring Events",
+          "verificationScriptFile": "q16_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "namespace": "exercise-17",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1` and target worker node `cka-c1-worker`.\n\n**Part A — Debug a Pod:**\n1. Create namespace `exercise-17`.\n2. Create a Pod named `broken-app` in `exercise-17` scheduled on `cka-c1-worker` with container `broken-app` using image `nginx:1.27`.\n3. Wait until `broken-app` is `Ready`, then attach an ephemeral debug container using `busybox:1.36` that shares the process namespace of container `broken-app`.\n4. From inside that debug container:\n   - List running processes so the `nginx` processes are visible, and save the output to `/tmp/exam/17/pod-ps.txt`.\n   - Fetch `http://localhost:80` and save the response body to `/tmp/exam/17/pod-http.txt`.\n\n**Part B — Debug a Node:**\n5. Run a node debug Pod against `cka-c1-worker` in namespace `exercise-17` (or `default`) using image `busybox:1.36` with the node filesystem mounted at `/host`.\n6. From inside the node's real root filesystem:\n   - Check whether `kubelet` is active and save that output to `/tmp/exam/17/node-kubelet-status.txt`.\n   - Retrieve the `MainPID` of `kubelet` from systemd and save just that PID number to `/tmp/exam/17/node-kubelet-pid`.",
+      "concepts": [
+        "TS-1",
+        "TS-4",
+        "kubectl debug",
+        "ephemeral containers",
+        "chroot"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "broken-app runs nginx:1.27 Ready on cka-c1-worker with a busybox:1.36 ephemeral container targeting broken-app",
+          "verificationScriptFile": "q17_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "pod-ps.txt lists nginx processes from the shared PID namespace and pod-http.txt contains the localhost:80 response",
+          "verificationScriptFile": "q17_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Node debug Pod on cka-c1-worker mounts / at /host, kubelet status is active, and node-kubelet-pid matches live kubelet MainPID",
+          "verificationScriptFile": "q17_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "namespace": "kube-system",
+      "machineHostname": "cka-c5",
+      "context": "cka-c5",
+      "question": "Use context `cka-c5` and work directly on node `cka-c5-control-plane`. Do **not** modify `kubelet` and do **not** overwrite `/usr/local/bin/containerd` (or any system `containerd`/`runc` binaries).\n\nOffline installation archives are staged on `cka-c5-control-plane` under `/opt/cri/`:\n- `/opt/cri/docker.tgz` (Docker static release archive containing `docker/`)\n- `/opt/cri/cri-dockerd.tgz` (containing `cri-dockerd/cri-dockerd`)\n\nComplete the setup on `cka-c5-control-plane`:\n1. Ensure kernel modules `overlay` and `br_netfilter` are loaded (or built into the kernel) and persisted under `/etc/modules-load.d/`.\n2. Configure and apply `net.bridge.bridge-nf-call-iptables = 1` and `net.ipv4.ip_forward = 1` (and `net.ipv6.conf.all.forwarding = 1` if `/proc/sys/net/ipv6/conf/all/forwarding` exists) via a file under `/etc/sysctl.d/`.\n3. Extract `/opt/cri/docker.tgz` into an isolated directory (for example `/opt/docker-28.5.2/`), configure Docker Engine with its own isolated `containerd`, separate config/data directories, and Unix socket `/var/run/docker.sock` (ensuring the `docker` group exists), and enable/start `docker.service` without overwriting system `containerd`.\n4. Extract `cri-dockerd/cri-dockerd` from `/opt/cri/cri-dockerd.tgz` and install it to `/usr/local/bin/cri-dockerd`.\n5. Create, enable, and start systemd units `cri-docker.service` and `cri-docker.socket` listening on `/run/cri-dockerd.sock` (`SocketGroup=docker`, `SocketMode=0660`).\n6. Verify `/run/cri-dockerd.sock` responds to `crictl --runtime-endpoint unix:///run/cri-dockerd.sock version`, while `kubelet` on `cka-c5-control-plane` remains `active`, `Ready`, and configured with system `containerd`.",
+      "concepts": [
+        "CA-7",
+        "CA-2",
+        "cri-dockerd",
+        "Docker",
+        "systemd"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Kernel modules, sysctl persistence/values, and isolated docker.service are active on cka-c5-control-plane",
+          "verificationScriptFile": "q18_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "cri-dockerd binary is installed and cri-docker.service and cri-docker.socket are enabled and active",
+          "verificationScriptFile": "q18_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "/run/cri-dockerd.sock answers crictl version, and kubelet and system containerd remain untouched and Ready",
+          "verificationScriptFile": "q18_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "19",
+      "namespace": "exercise-19",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\n1. Create namespace `exercise-19`.\n2. Create two Deployments in namespace `exercise-19`, both using image `nginx:1.28` with `2` replicas:\n   - `web-app`, serving HTTP on port `80`.\n   - `api-app`, configured so its nginx server listens on port `8080` and responds with HTTP `200` for paths under `/api` (such as `/api` and `/api/v1/users`).\n3. Expose `web-app` with a ClusterIP Service named `web-service` on port `80` (`targetPort: 80`).\n4. Expose `api-app` with a ClusterIP Service named `api-service` on port `8080` (`targetPort: 8080`).\n5. Create an Ingress named `app-ingress` in namespace `exercise-19` using IngressClass `nginx` that:\n   - Routes path prefix `/` to `web-service:80`.\n   - Routes path prefix `/api` to `api-service:8080`.\n   - Sets `defaultBackend` to `web-service:80`.\n6. Verify `app-ingress` has an address assigned and serves HTTP `200` for `/`, `/api`, and `/api/v1/users`.",
+      "concepts": [
+        "SN-5",
+        "SN-3",
+        "Ingress",
+        "path routing"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployments web-app (port 80) and api-app (listening on port 8080) use nginx:1.28 with 2 ready replicas and matching ClusterIP Services web-service:80 and api-service:8080",
+          "verificationScriptFile": "q19_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Ingress app-ingress uses class nginx, defines defaultBackend web-service:80 and Prefix rules for / and /api, and has an assigned address",
+          "verificationScriptFile": "q19_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Real HTTP requests through app-ingress return 200 for /, /api, and /api/v1/users",
+          "verificationScriptFile": "q19_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "namespace": "exercise-20",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`. Kubernetes Metadata audit logs are enabled on `cka-c1-control-plane` at `/var/log/kubernetes/audit.log`.\n\n1. Create namespace `exercise-20` and enforce the `restricted` Pod Security Standard on it.\n2. Attempt to create a privileged Pod in `exercise-20` and confirm admission rejects it.\n3. Create namespace `exercise-20-baseline` and enforce the `baseline` Pod Security Standard on it.\n4. Run a Pod with `runAsNonRoot: true` in `exercise-20-baseline` and confirm it becomes Ready.\n5. Attempt to create a privileged Pod in `exercise-20-baseline` and confirm admission rejects it.\n6. Create namespace `exercise-20-audit` with the `restricted` Pod Security Standard in `audit` mode only (do not block non-compliant Pods with `enforce`).\n7. Run a privileged Pod in `exercise-20-audit` and confirm it becomes Ready.\n8. Inspect `/var/log/kubernetes/audit.log` on `cka-c1-control-plane` to find the `pod-security.kubernetes.io/audit-violations` annotation recorded when that Pod was created, and save that annotation value to `/tmp/exam/20/audit-violations.txt`.",
+      "concepts": [
+        "WL-5",
+        "CA-1",
+        "Pod Security Standards",
+        "audit logs"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespace exercise-20 enforces the restricted Pod Security Standard and rejects privileged Pods",
+          "verificationScriptFile": "q20_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Namespace exercise-20-baseline enforces baseline, runs a Ready runAsNonRoot Pod, and rejects privileged Pods",
+          "verificationScriptFile": "q20_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Namespace exercise-20-audit audits restricted without blocking a Ready privileged Pod, logs audit-violations in audit.log, and saves the annotation value",
+          "verificationScriptFile": "q20_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "21",
+      "namespace": "exercise-21",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nNamespace `exercise-21`, script `/tmp/exam/21/backup-script.sh`, and ConfigMap `backup-script` (key `backup-script.sh`) are pre-created.\n\nPerform the following tasks in namespace `exercise-21`:\n\n1. Create a Job named `cleanup-job` using image `busybox:1.37` that runs `echo \"Cleanup complete\"` with `completions: 3` and `parallelism: 1` (serial execution).\n2. Wait until `cleanup-job` reaches `3/3` completions and inspect the Pod logs.\n3. Create a CronJob named `hourly-backup` using image `busybox:1.37` that:\n   - Runs on schedule `0 * * * *` (every hour).\n   - Keeps `3` successful job histories (`successfulJobsHistoryLimit: 3`).\n   - Mounts and executes `backup-script.sh` from ConfigMap `backup-script`.\n4. List CronJobs and inspect its schedule.\n5. Manually trigger `hourly-backup` once by creating a Job from it.\n6. Wait for the manual Job to complete and verify its Pod logs show the backup script output.",
+      "concepts": [
+        "WL-4",
+        "Job",
+        "CronJob",
+        "completions",
+        "parallelism",
+        "backoffLimit"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Job cleanup-job completed 3 serial runs using busybox:1.37 and logged Cleanup complete",
+          "verificationScriptFile": "q21_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "CronJob hourly-backup executes backup-script.sh hourly and a manually triggered Job succeeded with script output",
+          "verificationScriptFile": "q21_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "22",
+      "namespace": "exercise-22",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-22` and configure Pod PriorityClasses:\n\n1. Create a PriorityClass named `high-priority` with:\n   - `value: 1000`\n   - `preemptionPolicy: PreemptLowerPriority`\n   - `globalDefault: false`\n2. Create a PriorityClass named `low-priority` with:\n   - `value: 10`\n   - `preemptionPolicy: Never`\n   - `globalDefault: false`\n3. Create a Pod named `critical-app` in namespace `exercise-22` using image `nginx:1.28` and assigned to PriorityClass `high-priority`.\n4. Create a Pod named `background-job` in namespace `exercise-22` using image `busybox:1.37`, running `sleep 3600`, and assigned to PriorityClass `low-priority`.\n5. Verify both Pods are running and Ready, and inspect their `priorityClassName` and resolved `priority` values. (Do not drain any node on the shared cluster.)",
+      "concepts": [
+        "WL-5",
+        "PriorityClass",
+        "preemption"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "PriorityClasses high-priority (1000, PreemptLowerPriority) and low-priority (10, Never) exist with globalDefault false",
+          "verificationScriptFile": "q22_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Ready Pods critical-app and background-job in exercise-22 run required images with resolved priorities 1000 and 10",
+          "verificationScriptFile": "q22_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "23",
+      "namespace": "exercise-23",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nThe cluster has two schedulable worker nodes (`cka-c1-worker` and `cka-c1-worker2`) and a tainted control-plane node. Do not change any cluster-wide or node resource settings, quotas, or taints.\n\nPerform the following tasks:\n\n1. Create namespace `exercise-23`.\n2. Inspect the allocatable CPU/memory and already-allocated resource requests on `cka-c1-worker` and `cka-c1-worker2`.\n3. Create a Deployment named `web` in namespace `exercise-23` with `3` replicas, image `nginx:1.27`, and initial container resource requests of `500m` CPU and `512Mi` memory.\n4. Observe whether Pods remain `Pending` due to `Insufficient cpu` or `Insufficient memory`. If all 3 replicas fit and become Ready on this cluster, raise the container CPU request above the largest schedulable worker node's allocatable CPU (keeping `512Mi` memory request) so Pods genuinely enter `Pending` with `Insufficient cpu`.\n5. While the Deployment is in that over-requested state with at least one `Pending` Pod, save:\n   - `kubectl -n exercise-23 get deployment web -o json` to `/tmp/exam/23/deploy-pending.json`\n   - `kubectl -n exercise-23 get pods -o json` to `/tmp/exam/23/pods-pending.json`\n6. Save your resource capacity calculation in `/tmp/exam/23/calculation.txt`, including both worker node names, their allocatable and already-allocated CPU/memory, the available capacity calculation for `3` replicas, and the lower CPU/memory requests you selected.\n7. Update Deployment `web` with lower explicit CPU and memory requests (strictly below `500m` CPU and `512Mi` memory) so all `3` replicas schedule and become Ready on the worker nodes. Verify the Pods are Ready and check their actual usage.",
+      "concepts": [
+        "WL-5",
+        "TS-3",
+        "resource requests",
+        "scheduling",
+        "Pending",
+        "allocatable"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "deploy-pending.json and pods-pending.json prove a real Pending Unschedulable state (Insufficient cpu/memory) on web",
+          "verificationScriptFile": "q23_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "calculation.txt documents both workers allocatable/allocated capacity, 3-replica calculation, and chosen requests",
+          "verificationScriptFile": "q23_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Deployment web runs 3 Ready nginx:1.27 Pods on workers with tuned lower CPU and memory requests",
+          "verificationScriptFile": "q23_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "24",
+      "namespace": "exercise-24",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-24` and practice patching a Deployment to assign a PriorityClass:\n\n1. Create a PriorityClass named `critical-priority` (renamed from `high-priority` to avoid colliding with Exercise 22) with:\n   - `value: 999999999`\n   - `description: \"Critical workload\"`\n   - `globalDefault: false`\n2. Create a Deployment named `critical-app` in `exercise-24` with `1` replica, image `busybox:1.36`, and command `sleep 3600` — do NOT set `priorityClassName` initially.\n3. Patch Deployment `critical-app` to add `priorityClassName: critical-priority` to its Pod template.\n4. Verify the recreated Pod of `critical-app` is Ready with `priorityClassName: critical-priority` and `priority: 999999999`.\n5. Create a second Deployment named `standard-app` in `exercise-24` with `1` replica, image `busybox:1.36`, and command `sleep 3600` at default priority (`0`), and verify `critical-app` has higher priority than `standard-app`.",
+      "concepts": [
+        "WL-5",
+        "WL-1",
+        "PriorityClass",
+        "kubectl patch"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespace exercise-24 and PriorityClass critical-priority (value 999999999, description Critical workload) exist",
+          "verificationScriptFile": "q24_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "critical-app was patched from default to critical-priority (999999999) and outranks Ready standard-app (0)",
+          "verificationScriptFile": "q24_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "25",
+      "namespace": "exercise-25",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `exercise-25` and configure local storage with `WaitForFirstConsumer` binding on node `cka-c1-worker2`:\n\n1. Ensure the directory `/tmp/k8s-pv` exists on node `cka-c1-worker2`.\n2. Create a StorageClass named `local-storage` with:\n   - `provisioner: kubernetes.io/no-provisioner`\n   - `volumeBindingMode: WaitForFirstConsumer`\n3. Create a PersistentVolume named `local-pv-1` with:\n   - Capacity: `1Gi`\n   - AccessMode: `ReadWriteOnce`\n   - `storageClassName: local-storage`\n   - `local.path: /tmp/k8s-pv`\n   - `nodeAffinity` requiring `kubernetes.io/hostname` in `[\"cka-c1-worker2\"]`\n4. Create a PersistentVolumeClaim named `local-pvc` in `exercise-25` requesting `1Gi`, `ReadWriteOnce`, with `storageClassName: local-storage`.\n5. Confirm `local-pvc` remains `Pending` before any Pod uses it, and save `kubectl -n exercise-25 get pvc local-pvc -o json` to `/tmp/exam/25/pvc-pending.json`.\n6. Create a Pod named `app-pod` in `exercise-25` using image `busybox:1.36` (running `sleep 3600`) that mounts `local-pvc` at `/data`.\n7. Wait until `local-pvc` transitions to `Bound` and `app-pod` is Ready on `cka-c1-worker2`.\n8. Write `test data` to `/data/test.txt` inside `app-pod` and read it back.",
+      "concepts": [
+        "STO-1",
+        "STO-2",
+        "STO-3",
+        "StorageClass",
+        "WaitForFirstConsumer",
+        "local PV",
+        "nodeAffinity"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "StorageClass local-storage uses WaitForFirstConsumer and PV local-pv-1 pins /tmp/k8s-pv to cka-c1-worker2",
+          "verificationScriptFile": "q25_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "pvc-pending.json proves local-pvc started Pending and the same PVC UID is now Bound to local-pv-1",
+          "verificationScriptFile": "q25_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Ready app-pod runs on cka-c1-worker2 and /data/test.txt matches cka-c1-worker2:/tmp/k8s-pv/test.txt",
+          "verificationScriptFile": "q25_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "26",
+      "namespace": "kube-system",
+      "machineHostname": "cka-c5",
+      "context": "cka-c5",
+      "question": "Use context `cka-c5` and work strictly on worker node `cka-c5-worker2` (do **not** modify `cka-c5-control-plane` or `cka-c5-worker`, and do **not** overwrite system `containerd` packages or binaries).\n\nDocker Engine is already running on `cka-c5-worker2`, and `/opt/cri/cri-dockerd.deb` is staged offline on the node. Note that KIND nodes on Debian 13 ship `containerd` under `/usr/local/bin` without a `dpkg` `containerd` package.\n\n1. Install `cri-dockerd` from `/opt/cri/cri-dockerd.deb` (handling the missing `dpkg` `containerd` dependency without overwriting `/usr/local/bin/containerd`).\n2. Ensure kernel modules `overlay` and `br_netfilter` are loaded (or built into the kernel) and persisted under `/etc/modules-load.d/`, and ensure `net.ipv4.ip_forward = 1` and `net.bridge.bridge-nf-call-iptables = 1` are active and persisted under `/etc/sysctl.d/`.\n3. Enable and start the `cri-docker.socket` and `cri-docker.service` systemd units (ensuring the `docker` group exists if needed).\n4. Verify `/run/cri-dockerd.sock` exists and responds to `crictl --runtime-endpoint unix:///run/cri-dockerd.sock version`.\n5. Reconfigure `kubelet` on `cka-c5-worker2` to use `unix:///run/cri-dockerd.sock`, reload systemd, restart `kubelet`, and verify `cka-c5-worker2` returns to `Ready` running on `docker://` while `cka-c5-control-plane` and `cka-c5-worker` remain on `containerd://`.",
+      "concepts": [
+        "CA-7",
+        "CA-2",
+        "cri-dockerd",
+        "CRI",
+        "kubelet"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "cri-dockerd .deb package is installed and the binary executes on cka-c5-worker2",
+          "verificationScriptFile": "q26_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "overlay/br_netfilter modules and sysctl forwarding settings are active and persisted on cka-c5-worker2",
+          "verificationScriptFile": "q26_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "cri-docker.socket and cri-docker.service are enabled/active and /run/cri-dockerd.sock answers crictl version",
+          "verificationScriptFile": "q26_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "kubelet on cka-c5-worker2 uses unix:///run/cri-dockerd.sock and is Ready on docker:// while other nodes stay on containerd://",
+          "verificationScriptFile": "q26_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "27",
+      "namespace": "calico-system",
+      "machineHostname": "cka-c3",
+      "context": "cka-c3",
+      "question": "Use context `cka-c3`. This cluster has a control-plane node (`cka-c3-control-plane`) and one worker node (`cka-c3-worker`) with no CNI plugin installed. The control-plane node is schedulable. Tigera Operator v3.33.1 manifests are provided at `/tmp/exam-assets/scripts/vendor/` (`operator-crds.yaml`, `tigera-operator.yaml`, and `custom-resources.yaml`).\n\n1. Inspect the cluster pod network CIDR from `kubeadm-config` in `kube-system` (or `kube-controller-manager`) and save just the CIDR to `/tmp/exam/27/pod-cidr.txt`.\n2. Install the Tigera Operator using `/tmp/exam-assets/scripts/vendor/operator-crds.yaml` and `/tmp/exam-assets/scripts/vendor/tigera-operator.yaml`, and wait for the `tigera-operator` Deployment to become available.\n3. From `/tmp/exam-assets/scripts/vendor/custom-resources.yaml`, apply the `Installation` custom resource with its IP pool CIDR updated to match the cluster pod CIDR (to save memory on `cka-c3`, applying only `Installation` and skipping optional `Goldmane`/`Whisker` components is recommended).\n4. Wait until all `calico-system` components (`calico-node` on every node and `calico-kube-controllers`), `coredns`, and both cluster nodes are `Ready`.\n5. Confirm cross-node Pod communication works and that a `NetworkPolicy` blocks disallowed cross-node traffic.",
+      "concepts": [
+        "CA-7",
+        "SN-1",
+        "SN-2",
+        "Calico",
+        "Tigera Operator"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Cluster pod CIDR was identified and saved accurately to /tmp/exam/27/pod-cidr.txt",
+          "verificationScriptFile": "q27_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Tigera Operator Deployment is available and Calico Installation uses the cluster pod CIDR",
+          "verificationScriptFile": "q27_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "All cka-c3 nodes, calico-node DaemonSet, calico-kube-controllers, and coredns are Ready",
+          "verificationScriptFile": "q27_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Cross-node Pod HTTP traffic succeeds in the cluster pod CIDR and NetworkPolicy denies it with a timeout",
+          "verificationScriptFile": "q27_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "28",
+      "namespace": "frontend",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\n1. Create three namespaces: `frontend`, `backend`, and `database` (label them as needed for cross-namespace NetworkPolicies).\n2. Deploy one Ready Pod (or Deployment) and ClusterIP Service in each namespace:\n   - In `frontend`: label `tier=frontend`, image `nginx:1.27`, listening on HTTP port `80`, exposed by Service `frontend-web` on TCP port `80`.\n   - In `backend`: label `tier=backend`, image `busybox:1.36`, listening on HTTP ports `8080` and `9090`, exposed by Service `backend-api` on TCP port `8080`.\n   - In `database`: label `tier=database`, image `redis:7.4-alpine`, listening on Redis port `6379` (RESP `PING` -> `+PONG`, reachable from other Pods) and also listening on TCP port `6380` (for negative port checks), exposed by Service `database-redis` on TCP port `6379`. You may add a `busybox:1.36` sidecar if needed for DNS utilities.\n3. Configure `NetworkPolicy` resources in all three namespaces so that:\n   - All other ingress and egress traffic is denied by default.\n   - DNS egress (UDP `53`) is allowed for Pods in all three namespaces.\n   - `frontend` (`tier=frontend`) can reach `backend` (`tier=backend`) ONLY on TCP port `8080`.\n   - `backend` (`tier=backend`) can reach `database` (`tier=database`) ONLY on TCP port `6379`.\n4. Verify DNS works in all three namespaces, allowed flows succeed via Service DNS names (including a real Redis `PING` returning `+PONG` from `backend` to `database-redis:6379`), and disallowed flows time out (including `frontend` to `backend:9090`, `frontend` to `database:6379`, `backend` to `frontend:80`, `backend` to `database:6380`, `database` to `frontend:80`, `database` to `backend:8080`, and external namespace ingress to all three Services).",
+      "concepts": [
+        "SN-2",
+        "SN-1",
+        "NetworkPolicy",
+        "multi-namespace"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Namespaces frontend, backend, database, labeled Ready workloads (nginx:1.27, busybox:1.36, redis:7.4-alpine) with real listeners (80, 8080/9090, Redis RESP 6379 and 6380), and ClusterIP Services exist",
+          "verificationScriptFile": "q28_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Ingress and Egress NetworkPolicies exist in all three namespaces and DNS resolution succeeds from every namespace",
+          "verificationScriptFile": "q28_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Allowed traffic flows succeed via Service DNS names (frontend->backend:8080 HTTP and backend->database:6379 Redis PING/+PONG)",
+          "verificationScriptFile": "q28_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Disallowed cross-namespace, wrong-port, and external ingress flows against real listening ports time out",
+          "verificationScriptFile": "q28_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "29",
+      "namespace": "kube-system",
+      "machineHostname": "cka-c4",
+      "context": "cka-c4",
+      "question": "Use context `cka-c4` (single-node control-plane cluster `cka-c4-control-plane`).\n\nThe cluster is currently unreachable because `kube-apiserver` cannot connect to `etcd`.\n\n1. Investigate the `kube-apiserver` failure on `cka-c4-control-plane` (check static Pod manifest `/etc/kubernetes/manifests/kube-apiserver.yaml` and container/kubelet logs if needed).\n2. Compare the `--etcd-servers` setting in `/etc/kubernetes/manifests/kube-apiserver.yaml` against the authoritative client URL in `/etc/kubernetes/manifests/etcd.yaml`.\n3. Fix `/etc/kubernetes/manifests/kube-apiserver.yaml` so `--etcd-servers` matches the real `etcd` client URL.\n4. Wait for `kube-apiserver` to restart and stabilize (restart `kubelet` on `cka-c4-control-plane` only if the static Pod does not reload), and verify `kubectl --context cka-c4 get nodes` and `kubectl --context cka-c4 get pods -A` succeed with `cka-c4-control-plane` `Ready`.",
+      "concepts": [
+        "TS-2",
+        "CA-4",
+        "kube-apiserver",
+        "etcd",
+        "static pods"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "--etcd-servers in kube-apiserver.yaml matches an actual --listen-client-urls entry in etcd.yaml",
+          "verificationScriptFile": "q29_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "kube-apiserver container and static Pod are Running, Ready, and stable on cka-c4-control-plane",
+          "verificationScriptFile": "q29_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Cluster API /readyz is ok, cka-c4-control-plane is Ready, and pods including kindnet are healthy",
+          "verificationScriptFile": "q29_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "30",
+      "namespace": "exercise-30",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn namespace `exercise-30`, the `tls-app` Deployment (`nginx:1.28`) and Service (`tls-app`, port `443`) currently accept **TLS 1.3 only**. The TLS protocol setting is stored in ConfigMap `tls-config` (key `default.conf`), mounted into the `tls-app` Pods.\n\n1. Inspect the `tls-config` ConfigMap and `tls-app` Deployment.\n2. Update `tls-config` so the server supports **both TLS 1.2 and TLS 1.3** (do not remove TLS 1.3 and do not enable TLS 1.0 or TLS 1.1).\n3. Restart the `tls-app` Deployment so the running Pod loads the updated configuration.\n4. Verify that `svc/tls-app` on port `443` accepts both `TLSv1.2` and `TLSv1.3` handshakes and continues rejecting `TLSv1.1`.",
+      "concepts": [
+        "WL-2",
+        "WL-1",
+        "TLS",
+        "ConfigMap"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ConfigMap tls-config enables both TLSv1.2 and TLSv1.3 without enabling TLSv1 or TLSv1.1",
+          "verificationScriptFile": "q30_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Live tls-app Service accepts a TLSv1.2 handshake and serves HTTP 200 (confirming restart applied the config)",
+          "verificationScriptFile": "q30_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Live tls-app Service accepts both TLSv1.2 and TLSv1.3 handshakes with HTTP 200 and rejects TLSv1.1",
+          "verificationScriptFile": "q30_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "31",
+      "namespace": "exercise-31",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInstall Argo CD `v3.2.6` and deploy the upstream `guestbook` example application into namespace `exercise-31`:\n\n1. Create namespace `argocd` and install the unmodified upstream Argo CD manifest staged at `/tmp/exam-assets/scripts/vendor/install.yaml` using server-side apply with `--force-conflicts` (do **not** apply a separate CRDs manifest).\n2. Wait until `argocd-server`, `argocd-repo-server`, and `argocd-application-controller` are running and Ready.\n3. Write an Argo CD `Application` manifest (no CRDs included) to `/tmp/exam/31/application.yaml` with:\n   - `metadata.name`: `my-app`\n   - `metadata.namespace`: `argocd`\n   - `spec.project`: `default`\n   - `spec.source.repoURL`: `https://github.com/argoproj/argocd-example-apps.git`\n   - `spec.source.targetRevision`: `HEAD`\n   - `spec.source.path`: `guestbook`\n   - `spec.destination.server`: `https://kubernetes.default.svc`\n   - `spec.destination.namespace`: `exercise-31`\n   - `spec.syncPolicy.automated`: `prune: true` and `selfHeal: true`\n   - `spec.syncPolicy.syncOptions`: `[\"CreateNamespace=true\"]`\n4. Apply `/tmp/exam/31/application.yaml` and wait until Application `argocd/my-app` reports `Synced` and `Healthy`, and the `guestbook-ui` Deployment and Service are running and Ready in namespace `exercise-31`.",
+      "concepts": [
+        "CA-8",
+        "CA-6",
+        "Argo CD",
+        "GitOps",
+        "CRD",
+        "Application"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Argo CD v3.2.6 CRDs and core controllers (argocd-server, argocd-repo-server, argocd-application-controller) are Ready in argocd",
+          "verificationScriptFile": "q31_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "/tmp/exam/31/application.yaml passes kubectl server-side dry-run without CRDs and defines the required Application spec",
+          "verificationScriptFile": "q31_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "3",
+          "description": "Live Application argocd/my-app matches the upstream guestbook source and exercise-31 target and is Synced",
+          "verificationScriptFile": "q31_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "4",
+          "description": "Application argocd/my-app is Healthy and guestbook-ui Deployment/Service are Ready with endpoints in exercise-31",
+          "verificationScriptFile": "q31_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "32",
+      "namespace": "exercise-32",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn namespace `exercise-32`, the ClusterIP Service `payments` is not routing traffic to the `payments` Deployment (`nginx:1.28`, `2` replicas). A diagnostic Pod named `netcheck` (`busybox:1.36`) is already running in `exercise-32`.\n\n1. Inspect the `payments` Service and its EndpointSlices to find why it has no usable backends.\n2. Fix the `payments` Service **without changing the `payments` Deployment**.\n3. Confirm the Service EndpointSlices contain both ready Pod IPs.\n4. From `netcheck`, resolve `payments.exercise-32.svc.cluster.local` and verify an HTTP request to the Service succeeds.",
+      "concepts": [
+        "TS-5",
+        "SN-3",
+        "Service",
+        "EndpointSlice"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployment payments is unchanged and Service payments matches its Pod labels on port 80",
+          "verificationScriptFile": "q32_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "EndpointSlices hold both ready Pod IPs, DNS resolves payments to its ClusterIP, and netcheck receives nginx over HTTP",
+          "verificationScriptFile": "q32_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "33",
+      "namespace": "exercise-33",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn namespace `exercise-33`, a Deployment named `catalog` (`nginx:1.28`, `2` replicas) is running, but its container port is not declared or named and it is not exposed.\n\n1. Inspect the `catalog` Deployment and confirm its container has no named port.\n2. Update the `catalog` Deployment Pod template to declare a named container port: name `web`, containerPort `80`, protocol `TCP`.\n3. Wait for the `catalog` Deployment rollout to complete.\n4. Create a Service named `catalog-svc` in namespace `exercise-33` with:\n   - `type`: `NodePort`\n   - `port`: `80`\n   - `targetPort`: named port `web`\n   - `nodePort`: `30080`\n5. Confirm the Service EndpointSlices contain both ready Pod IPs and the Service responds over HTTP both internally (`catalog-svc:80`) and through `<node-ip>:30080`.",
+      "concepts": [
+        "SN-3",
+        "WL-1",
+        "NodePort",
+        "named port"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Deployment catalog has 2 ready nginx:1.28 replicas with named container port web (80/TCP)",
+          "verificationScriptFile": "q33_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "NodePort Service catalog-svc targets named port web on nodePort 30080, has 2 ready endpoints, and serves HTTP via ClusterIP and node IP",
+          "verificationScriptFile": "q33_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    },
+    {
+      "id": "34",
+      "namespace": "exercise-34",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nA CustomResourceDefinition named `databases.platform.example` and namespace `exercise-34` are already installed.\n\n1. Inspect `databases.platform.example` and confirm its API group, served version, scope, plural resource name, and short name. Save those five fields on one line in the format `<group>/<served-version> <scope> <plural> <shortName>` to `/tmp/exam/34/crd-info.txt`.\n2. Confirm the resource is visible through `kubectl api-resources`.\n3. Use `kubectl explain` with the CRD's API version to inspect `Database`, `Database.spec`, and `Database.spec.engine`, and save the combined output to `/tmp/exam/34/explain.txt`.\n4. Create a `Database` custom resource named `main-db` in namespace `exercise-34` with:\n   - `spec.engine`: `postgres`\n   - `spec.replicas`: `2`\n   - `spec.storage`: `10Gi`\n5. Retrieve the live `main-db` object from the Kubernetes API in JSON format and save it to `/tmp/exam/34/main-db.json`.\n6. Delete `main-db` from namespace `exercise-34` (keep the `databases.platform.example` CRD intact).",
+      "concepts": [
+        "CA-8",
+        "CRD",
+        "kubectl explain",
+        "api-resources"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "CRD databases.platform.example is intact and /tmp/exam/34/crd-info.txt and explain.txt accurately record its metadata and schema",
+          "verificationScriptFile": "q34_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "Live CRD API JSON for main-db was saved to /tmp/exam/34/main-db.json with valid specs and server metadata, and main-db was subsequently deleted",
+          "verificationScriptFile": "q34_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        }
+      ]
+    }
+  ]
+}

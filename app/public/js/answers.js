@@ -12,6 +12,15 @@ function bootstrap() {
     const markdownContent = document.getElementById('markdownContent');
     const backToResultsBtn = document.getElementById('backToResultsBtn');
     const toggleAllPromptsBtn = document.getElementById('toggleAllPromptsBtn');
+    const codeResizeObserver = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+            if (target.scrollWidth > target.clientWidth) {
+                target.tabIndex = 0;
+            } else {
+                target.removeAttribute('tabindex');
+            }
+        }
+    });
     
     // Variables
     let currentExamId = null;
@@ -150,11 +159,13 @@ function bootstrap() {
         const htmlContent = marked.parse(markdownText);
         
         // Set content
+        codeResizeObserver.disconnect();
         markdownContent.innerHTML = htmlContent;
         
         // Apply syntax highlighting to code blocks
         markdownContent.querySelectorAll('pre code').forEach((block) => {
             hljs.highlightElement(block);
+            codeResizeObserver.observe(block);
         });
     }
     
@@ -201,4 +212,4 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootstrap);
 } else {
     bootstrap();
-} 
+}

@@ -14,6 +14,7 @@ A powerful Kubernetes certification practice environment that provides a realist
 - **Docker-based deployment** for easy setup and consistent environment
 - **Timed exam mode** with real exam-like conditions and countdown timer 
 - **Three multi-cluster CKA mock exams** (`cka-005`, `cka-006` and `cka-007`) on KIND (kubeadm): SSH into nodes to troubleshoot kubelet, static pods, etcd and CNI, practise HA control planes, and perform an offline kubeadm upgrade
+- **CKA Exercises** (`cka-008`) offers 34 untimed exercises across five KIND clusters. Choose **End Exam** to grade your work and **Terminate Session** to release the clusters. Some exercises need internet access.
 - Labs pick their engine: k3d (default, light) or KIND multi-cluster. KIND labs need at least 16 GB of memory for Docker (24 GB recommended); see the [Development Setup](docs/development-setup.md#memory-requirements-for-kind-labs)
 
 

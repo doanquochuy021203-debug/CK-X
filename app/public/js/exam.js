@@ -237,7 +237,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         examInfo = data;
                         
                         // Set timer based on examDurationInMinutes and examStartTime if available
-                        if (data.info) {
+                        if (data.info?.config?.untimed === true) {
+                            document.getElementById('examTimingNotice').textContent =
+                                'There is no time limit. Use End Exam when you are ready to submit for grading.';
+                            document.getElementById('resumeTimingNotice').textContent =
+                                'Your practice session has no time limit.';
+                        } else if (data.info) {
                             if (data.info.events?.examStartTime && data.info.examDurationInMinutes) {
                                 // Calculate remaining time for in-progress exams
                                 const remainingMinutes = TimerService.calculateRemainingTime(data);
@@ -342,6 +347,14 @@ document.addEventListener('DOMContentLoaded', function() {
         // Reset modal title
         document.getElementById('startExamModalLabel').textContent = 'Ready to Begin Your Exam';
         
+        if (examInfo.info?.config?.untimed === true) {
+            startExamBtn.addEventListener('click', () => {
+                startExamModal.hide();
+                startExam();
+            }, { once: true });
+            return;
+        }
+
         // Initialize counter
         let countDown = 3;
         startExamBtn.innerHTML = `Start Exam (${countDown})`;
@@ -450,11 +463,11 @@ document.addEventListener('DOMContentLoaded', function() {
         RemoteDesktopService.connectToRemoteDesktop(vncFrame, showVncConnectionStatus);
 
         // Calculate remaining time in seconds (accounts for pause state)
-        const remainingSeconds = TimerService.calculateRemainingSeconds(examInfo);
-        const remainingTime = Math.ceil(remainingSeconds / 60);
+        const untimed = examInfo.info?.config?.untimed === true;
+        const remainingSeconds = untimed ? null : TimerService.calculateRemainingSeconds(examInfo);
         
         // Handle timer visibility and initialization
-        if (remainingSeconds <= 0 || examInfo.info?.events?.examEndTime) {
+        if (untimed || remainingSeconds <= 0 || examInfo.info?.events?.examEndTime) {
             // Hide timer and pause button if time is up or exam has ended
             examTimer.style.display = 'none';
             if (pauseExamBtn) {
@@ -468,7 +481,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             // Initialize timer with DOM element
-            TimerService.initTimer(examTimer, remainingTime, {
+            TimerService.initTimer(examTimer, Math.ceil(remainingSeconds / 60), {
                 remainingSeconds,
                 onTimerEnd: () => {
                     handleExamEnd();
@@ -940,7 +953,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Pause the exam and persist pause timestamp
     function pauseExam() {
-        if (isCompletedExamMode || TimerService.isTimerPaused()) return;
+        if (isCompletedExamMode || examInfo.info?.config?.untimed === true || TimerService.isTimerPaused()) return;
         
         const examId = ExamApi.getExamId();
         if (!examId) return;
@@ -1105,4 +1118,4 @@ document.addEventListener('DOMContentLoaded', function() {
         
         console.log('Resources cleaned up before page unload');
     }
-}); 
+});

@@ -9,6 +9,14 @@ if ! docker volume inspect "$VOLUME" >/dev/null 2>&1; then docker volume create 
 for name in docker.io registry.k8s.io quay.io; do
   case $name in docker.io) suffix=docker ;; registry.k8s.io) suffix=k8s ;; quay.io) suffix=quay ;; esac
   container="$PREFIX-$suffix"
+  # A stopped mirror can still reference the old ID of a recreated kind network.
+  # Recreate only that stopped container. Its cache lives in the named volume.
+  if [ "$(docker inspect -f '{{.State.Status}}' "$container" 2>/dev/null)" = exited ]; then
+    previous=$(docker inspect -f "{{with index .NetworkSettings.Networks \"$NETWORK\"}}{{.NetworkID}}{{end}}" "$container") || exit 1
+    if [ -n "$previous" ] && [ "$previous" != "$(docker network inspect -f '{{.Id}}' "$NETWORK")" ]; then
+      docker rm "$container" || exit 1
+    fi
+  fi
   if ! docker container inspect "$container" >/dev/null 2>&1; then
     args=(run -d --name "$container" --network "$NETWORK" --network-alias "$container" --restart unless-stopped -v "$VOLUME:/var/lib/registry" -v "$DIR/config-$name.yml:/etc/distribution/config.yml:ro")
     if [ "$name" = docker.io ]; then [ -z "${DOCKERHUB_USERNAME:-}" ] || args+=(-e REGISTRY_PROXY_USERNAME="$DOCKERHUB_USERNAME"); [ -z "${DOCKERHUB_PASSWORD:-}" ] || args+=(-e REGISTRY_PROXY_PASSWORD="$DOCKERHUB_PASSWORD"); fi

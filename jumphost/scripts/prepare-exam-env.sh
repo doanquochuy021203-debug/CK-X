@@ -62,14 +62,15 @@ else
 fi
 
 #Pull assets from URL
-curl facilitator:3000/api/v1/exams/$EXAM_ID/assets -o assets.tar.gz
+curl -fsS "facilitator:3000/api/v1/exams/$EXAM_ID/assets" -o /tmp/assets.tar.gz || { log "ERROR: failed to download exam assets"; exit 1; }
 
+rm -rf /tmp/exam-assets
 mkdir -p /tmp/exam-assets
 #Unzip assets
-tar -xzvf assets.tar.gz -C /tmp/exam-assets    
+tar -xzvf /tmp/assets.tar.gz -C /tmp/exam-assets || { log "ERROR: failed to extract exam assets"; exit 1; }
 
 #Remove assets.tar.gz
-rm assets.tar.gz
+rm -f /tmp/assets.tar.gz
 
 #make every file in /tmp/exam-assets executable
 find /tmp/exam-assets -type f -exec chmod +x {} \;
@@ -89,7 +90,13 @@ done
 echo "API server is ready"
 
 #Run setup scripts
-for script in /tmp/exam-assets/scripts/setup/q*_setup.sh; do $script; done
+if [[ -x /tmp/exam-assets/scripts/setup.sh ]]; then
+  /tmp/exam-assets/scripts/setup.sh || { log "ERROR: lab setup failed"; exit 1; }
+else
+  for script in /tmp/exam-assets/scripts/setup/q*_setup.sh; do
+    [ -f "$script" ] && "$script"
+  done
+fi
 
 log "Exam environment preparation completed successfully"
 exit 0 

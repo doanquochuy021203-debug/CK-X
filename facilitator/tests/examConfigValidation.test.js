@@ -8,6 +8,13 @@ const kind = clusters => ({ lab: 'test', engine: 'kind', workerNodes: 2, cluster
 const c2 = extra => kind([{ name: 'cka-c2', workers: 1, cni: 'calico', ...extra }]);
 
 describe('validateExamConfig', () => {
+  it('accepts the untimed practice lab and rejects ambiguous timing settings', () => {
+    const exercises = require('../assets/exams/cka/008/config.json');
+    expect(validateExamConfig(exercises)).toBeNull();
+    expect(validateExamConfig({ ...exercises, untimed: 'false' })).toMatch(/untimed/);
+    expect(validateExamConfig(c2({ audit: true, controlPlanes: 3 }))).toMatch(/audit/);
+  });
+
   it('keeps the cka-005 clusters config valid', () => {
     expect(validateExamConfig(kind([
       { name: 'cka-c1', workers: 2, cni: 'calico', addons: ['metrics-server', 'ingress-nginx', 'gateway-api', 'metallb'] },

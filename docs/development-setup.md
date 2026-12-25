@@ -9,7 +9,7 @@ This document provides step-by-step instructions for setting up and running the 
 - **CPU**: 4+ cores recommended (minimum 2 cores)
 - **RAM** (memory given to Docker):
   - k3d labs: 8GB minimum, 16GB recommended
-  - KIND multi-cluster labs (for example `cka-005`, `cka-006` and `cka-007`): 16GB minimum, 24GB recommended. See [Memory requirements for KIND labs](#memory-requirements-for-kind-labs)
+  - KIND multi-cluster labs (`cka-005` through `cka-008`) need at least 16 GB. We recommend 24 GB. See [Memory requirements for KIND labs](#memory-requirements-for-kind-labs).
 - **Storage**: 20GB free space
 
 ### Required Software
@@ -183,6 +183,8 @@ The facilitator service handles backend operations and communicates with the Kub
 
 ## Memory Requirements for KIND Labs
 
+The five clusters in `cka-008` run 11 nodes. On a fresh volume, the highest working set sampled every 10 seconds was **11.21 GiB** during grading. The container reached its 12 GiB limit including cache, with no out-of-memory kills. Allow extra room for the desktop and the other services.
+
 Measured peak memory of the `kind-cluster` container: 5.72 GiB for `cka-005` (3 clusters, 6 nodes, empty image cache), 5.62 GiB for `cka-005` with a warm cache, and 5.15 GiB for `kind-smoke` (2 clusters, 5 nodes). `cka-006` (7 nodes) peaked at 7.92 GiB during warm-up and 8.54 GiB solved. `cka-007` (9 nodes plus 1 load balancer) peaked at 9.12–9.22 GiB during the upgrade and 9.50 GiB over the full solved Run 1. The clean Run 2b passed, but its memory sampler output was unusable. The k3d lab `cka-002` peaked at 1.71 GiB. The `kind-cluster` container limit is 12 GB; the other services have about 4 GB of memory limits in total (the jumphost has none).
 
 - Give Docker at least **16 GB** for KIND labs; **24 GB** is recommended. On Docker Desktop with WSL2 this is the WSL2 VM memory (`memory=` in `%UserProfile%\.wslconfig`).
@@ -201,16 +203,18 @@ Measured peak memory of the `kind-cluster` container: 5.72 GiB for `cka-005` (3 
 KIND nodes pull images through registry pull-through mirrors that run inside `k8s-api-server`:
 
 - Three `registry:3.1.3` containers (`ckx-mirror-docker`, `ckx-mirror-k8s`, `ckx-mirror-quay`) proxy docker.io, registry.k8s.io and quay.io and share the cache volume `ckx-registry-cache`. Every KIND node gets `hosts.toml` files that point containerd at them.
-- At container start the entrypoint pulls the pinned `kindest/node:v1.37.0` image, and starts background pulls for `kindest/node:v1.36.4` and `envoyproxy/envoy:v1.36.2` (the HA load balancer). It starts the mirrors and then prefetches every image in `kind-cluster/addons/images.txt` in the background (log: `/var/log/ckx-prefetch.log` in `kind-cluster`). That 24-image list includes the seven v1.37.0 control-plane images needed by the offline upgrade and `curlimages/curl` used by HTTPS validators.
+- At startup the entrypoint pulls both pinned node images (`kindest/node:v1.37.0` and `kindest/node:v1.36.4`) and the HA load balancer (`envoyproxy/envoy:v1.36.2`) in the background. It also starts the mirrors and prefetches supported images from `kind-cluster/addons/images.txt`. Check `/var/log/ckx-prefetch.log` in `kind-cluster` for skipped registries and failed pulls.
+- `cka-008` needs Internet access even with a warm image cache. Setup fetches pinned Calico and Argo CD manifests and container runtime packages. Exercises 13 and 31 also use external Helm and Git repositories.
 - The nested Docker data, including `kindest/node`, the mirrors and their cache, lives in the `kind-docker-data` volume (`/var/lib/docker`), so it survives container restarts and exam cleanup. `docker compose down -v` deletes it, and the next KIND exam starts cold again.
 
-The first KIND exam after creating the volume is cold: images come from the Internet through the mirrors. Later exams are served from the cache. Measured warm-up (exam creation to `READY` through the facilitator API, polled every 15 s):
+The first KIND exam on a new volume downloads images through the mirrors. Later exams can reuse cached images. The table measures warm-up from exam creation to `READY` through the facilitator API.
 
 | Lab | Engine | Warm-up |
 | --- | --- | --- |
 | `cka-005` (3 clusters, 6 nodes) | KIND | 356 s with an empty cache; 258 s and 274 s with a warm cache |
 | `cka-006` (3 clusters, 7 nodes) | KIND | 457 s measured; configured warm-up 550 s |
 | `cka-007` (3 clusters, 9 nodes + 1 LB) | KIND | 550 s Run 1, 582 s Run 2, 396 s clean Run 2b; configured warm-up 700 s |
+| `cka-008` (5 clusters, 11 nodes) | KIND | 370 s on fresh volumes with background downloads already running. Configured estimate 720 s. |
 | `kind-smoke` (2 clusters, 5 nodes) | KIND | 245 s, 228 s, 229 s |
 | `cka-002` | k3d | 42 s, 62 s, 46 s |
 | `cka-003` | k3d | 61 s, 76 s |

@@ -1,6 +1,11 @@
 /* Results Page Styles */
 
+.btn {
+    background-color: #176fbf;
+}
+
 .results-container {
+    overflow-wrap: anywhere;
     padding: 20px;
     max-width: 1200px;
     margin: 0 auto;
@@ -115,12 +120,12 @@
 }
 
 .rank-high {
-    background-color: #27ae60;
+    background-color: #198754;
     color: white;
 }
 
 .rank-medium {
-    background-color: #f39c12;
+    background-color: #a96208;
     color: white;
 }
 
@@ -237,6 +242,10 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+}
+
+.question-meta-item strong {
+    flex-shrink: 0;
 }
 
 .question-prompt-body {
@@ -715,13 +724,13 @@
 
 /* Ensure the danger button is prominently red */
 .btn-danger {
-    background-color: #e74c3c;
+    background-color: #c0392b;
     color: white;
     border: none;
 }
 
 .btn-danger:hover {
-    background-color: #c0392b;
+    background-color: #9f2f23;
 }
 
 /* Animation for modal fade-in */
@@ -732,4 +741,4 @@
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
-} 
+}

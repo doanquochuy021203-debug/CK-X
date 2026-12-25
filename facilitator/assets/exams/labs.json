@@ -121,6 +121,16 @@
         "examDurationInMinutes": 120
       },
       {
+        "id": "cka-008",
+        "assetPath": "assets/exams/cka/008",
+        "name": "CKA Exercises",
+        "category": "CKA",
+        "description": "Practice 34 hands-on exercises across five KIND clusters. Work at your own pace, then use End Exam to grade your work. Includes supplemental Docker, TLS and GitOps practice.",
+        "warmUpTimeInSeconds": 720,
+        "difficulty": "Hard",
+        "untimed": true
+      },
+      {
         "id": "kind-smoke",
         "assetPath": "assets/exams/other/kind-smoke",
         "name": "KIND Multicluster Smoke Lab",

@@ -62,6 +62,10 @@ document.addEventListener('DOMContentLoaded', function() {
                                 // Redirect to exam page when ready
                                 window.location.href = `/exam.html?id=${data.id}`;
                             }
+                        }).catch(error => {
+                            console.error('Exam preparation failed:', error);
+                            hideLoadingOverlay();
+                            alert(error.message || 'Lab environment preparation failed. Please terminate and try starting the exam again.');
                         });
                     }
                 }
@@ -379,7 +383,9 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Create a nicely formatted description
         const difficultyText = lab.difficulty || 'Medium';
-        const examTimeText = lab.examDurationInMinutes || lab.estimatedTime || '30';
+        const examTimeText = lab.untimed === true
+            ? 'No time limit'
+            : (lab.examDurationInMinutes || lab.estimatedTime || '30') + ' minutes';
         
         const descriptionHTML = `
             <div class="exam-details">
@@ -398,7 +404,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/>
                             <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/>
                         </svg>
-                        Exam Time: ${examTimeText} minutes
+                        Exam Time: ${examTimeText}
                     </div>
                 </div>
             </div>
@@ -556,6 +562,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const poll = async () => {
                 try {
                     const response = await fetch(`/facilitator/api/v1/exams/${examId}/status`);
+                    if (response.status === 404) {
+                        reject(new Error('Exam session no longer exists.'));
+                        return;
+                    }
                     const data = await response.json();
                     
                     // set warmup time in seconds
@@ -567,6 +577,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         updateLoadingMessage('Lab environment is ready! Redirecting...');
                         // Wait a moment for the user to see the 100% progress
                         setTimeout(() => resolve(data), 1000);
+                        return;
+                    }
+
+                    if (data.status === 'PREPARATION_FAILED' || data.status === 'CLEANUP_FAILED') {
+                        reject(new Error(data.message || 'Lab environment preparation failed. Please check logs or terminate and retry.'));
                         return;
                     }
                     
@@ -666,4 +681,4 @@ document.addEventListener('DOMContentLoaded', function() {
         // If there's no current exam at all, inform the user
         alert('No active exam found. Please start an exam first.');
     });
-}); 
+});

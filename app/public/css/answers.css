@@ -8,7 +8,8 @@
 }
 
 .answers-content {
-    width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     max-width: 1000px;
     margin: 0 auto;
     padding: 20px;
@@ -70,6 +71,24 @@
     line-height: 1.5;
 }
 
+.markdown-content pre code:focus-visible {
+    outline: 2px solid #176fbf;
+    outline-offset: 3px;
+}
+
+/* Keep the syntax colors readable on the light gray code background. */
+.markdown-content .hljs-built_in {
+    color: #a34405;
+}
+
+.markdown-content .hljs-keyword {
+    color: #b7283b;
+}
+
+.markdown-content .hljs-comment {
+    color: #58636f;
+}
+
 /* Make tables more readable */
 .markdown-content table {
     width: 100%;
@@ -120,4 +139,4 @@
     .answers-actions {
         margin-top: 15px;
     }
-} 
+}

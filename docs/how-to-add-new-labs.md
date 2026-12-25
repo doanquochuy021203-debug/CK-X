@@ -23,7 +23,7 @@ Every lab runs on one of two cluster engines, chosen in `config.json`:
 
 For both engines:
 
-1. Setup scripts run one after another, in shell glob order of `scripts/setup/q*_setup.sh` (`q1`, `q10`, `q11`, ..., `q2`, ...). Keep questions independent of each other and of that order.
+1. By default the jumphost runs `scripts/setup/q*_setup.sh` in shell glob order. If a lab supplies `scripts/setup.sh`, the jumphost runs that file instead. It must run the question setup scripts and exit nonzero on failure. See `cka/008/scripts/setup.sh` for an example with shared prerequisites and parallel groups.
 2. On k3d, limit the setup to a maximum of two worker nodes to reduce resource use during the exam.
 3. When creating files in the cluster, use the /tmp/exam directory. This directory will be created during setup and removed during cleanup.
 
@@ -78,6 +78,7 @@ Parameters:
 - `workerNodes`: Number of worker nodes required for this lab
 - `answers`: Path to answers markdown file
 - `questions`: Assessment JSON filename
+- For an untimed practice set such as `cka-008`, set `"untimed": true` in both `config.json` and its `labs.json` entry and omit `examDurationInMinutes`. The catalog controls the label. The lab config disables the timer and Redis expiry. Use **End Exam** to grade and **Terminate Session** to release the clusters and clear the session.
 - `engine` *(optional)*: `k3d` (default) or `kind`. KIND labs also need `clusters`; see [KIND multi-cluster labs](#kind-multi-cluster-labs)
 - `totalMarks`: Maximum possible score
 - `lowScore`, `mediumScore`, `highScore`: Score thresholds for result categorization
@@ -297,7 +298,8 @@ Set `"engine": "kind"` to run a lab on one or more kubeadm clusters created with
 
 - `name` (required): unique, lowercase letters, digits and `-`. It becomes the kind cluster name, the kube context, the kubeconfig file name and the node name prefix.
 - `workers` (required): integer >= 0. `0` gives a single control-plane node.
-- `cni` (required): `calico` installs Calico v3.33.1 with the cluster's pod subnet and waits up to 300 s for all nodes to be Ready. `none` installs no CNI, so the nodes stay `NotReady` (for "install a CNI" tasks).
+- Set `cni` to `calico` to install Calico v3.33.1 with the cluster's pod subnet, or `kindnet` to use KIND's built-in network plugin. Both wait up to 300 s for all nodes to become Ready. Use `none` to leave nodes `NotReady` for a CNI installation task.
+- With one control-plane node, `"audit": true` enables the selected events in `kind-cluster/templates/audit-policy.yaml`. Read them on the control plane at `/var/log/kubernetes/audit.log`.
 - `addons` (optional): any of `metrics-server`, `metallb`, `ingress-nginx`, `gateway-api`. They are installed in that order whatever the array order is. Unknown names are logged as a warning and skipped. All clusters share the Docker network `kind`, so `metallb` may be requested on one cluster only; setup fails otherwise.
 - `podSubnet` (optional): defaults to `10.(244+index).0.0/16`.
 - `version` (optional): `v1.37.0` by default; `v1.36.4` is also supported. The pinned node image is selected for every node in the cluster.
@@ -314,6 +316,7 @@ Resource profiles (peak memory of the `kind-cluster` container; its compose limi
 | `kind-smoke` | `cka-c1` 2 workers with all four addons, `cka-c2` 1 worker with metrics-server | 5 | 5.15 GiB |
 | `cka-006` | 3 clusters; 1 CP + 2 workers + 4 addons, 1 CP + 2 workers + metrics-server, 1 CP | 7 | 7.92 GiB warm-up; 8.54 GiB solved |
 | `cka-007` | 3 clusters; 1 CP + 2 workers + 4 addons, 1 CP + 1 worker (v1.36.4 upgrade), 3 CP + 1 worker + Envoy LB | 9 nodes + 1 LB | 9.12–9.22 GiB during upgrade; 9.50 GiB full solved (Run 1) |
+| `cka-008` | 5 clusters with one control plane each and 2, 1, 1, 0 and 2 workers respectively | 11 | 11.21 GiB peak sampled working set during grading |
 | Lite | Full without `cka-c3`, `cka-c1` with 1 worker | 4 | not measured |
 
 Plan the Docker memory as described in [Development Setup](development-setup.md#memory-requirements-for-kind-labs).
@@ -347,10 +350,10 @@ The question panel then shows two lines: `ssh cka-c2` ("Solve this question on i
 
 On the jumphost:
 
-- `ssh cka-c1` (also `cka-c2`, `cka-c3`) opens a shell with `KUBECONFIG` set to that cluster; the prompt shows `candidate@cka-c1`.
+- `ssh cka-c1` opens a shell with `KUBECONFIG` set to that cluster. The prompt shows `candidate@cka-c1`.
 - `ssh <cluster>-control-plane`, `ssh <cluster>-control-plane2`, `ssh <cluster>-control-plane3` (when present), or `ssh <cluster>-worker[N]` opens `bash -l` inside the node container, with `systemctl`, `journalctl`, `crictl` and `/etc/kubernetes/manifests`.
 
-These aliases are hardcoded in `jumphost/Dockerfile`: cluster aliases exist only for `cka-c1`, `cka-c2`, `cka-c3`, and node aliases match `cka-*-control-plane*` and `cka-*-worker*`, including HA control-plane suffixes. Use these cluster names, or extend the SSH config, if candidates must SSH. Both alias types use `RemoteCommand`, so they are interactive only: `ssh cka-c1 kubectl get nodes` is refused. Scripts must not use them.
+`jumphost/Dockerfile` defines cluster aliases from `cka-c1` through `cka-c5`. Node aliases match `cka-*-control-plane*` and `cka-*-worker*`, including HA control-plane suffixes. Extend the SSH config for other cluster names if candidates must SSH. Both alias types use `RemoteCommand` for interactive sessions only. Use `kubectl --context` and `ckx-node` in scripts.
 
 ### `ckx-node`
 

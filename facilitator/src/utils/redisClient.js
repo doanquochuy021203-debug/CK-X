@@ -59,7 +59,9 @@ async function persistExamInfo(examId, examInfo, ttl = 3600000) {
   try {
     const client = await getClient();
     const key = `${KEYS.EXAM_INFO}${examId}`;
-    const result = await client.setEx(key, ttl, JSON.stringify(examInfo));
+    const result = examInfo.config?.untimed === true
+      ? await client.set(key, JSON.stringify(examInfo))
+      : await client.setEx(key, ttl, JSON.stringify(examInfo));
     
     logger.debug(`Persisted exam info for exam ${examId}`);
     return result;
@@ -67,6 +69,15 @@ async function persistExamInfo(examId, examInfo, ttl = 3600000) {
     logger.error(`Failed to persist exam info: ${error.message}`);
     throw error;
   }
+}
+
+// The status is rewritten during setup, grading and cleanup, including after a
+// facilitator restart. Keep each related key persistent only for unlimited labs.
+async function writeSessionKey(client, examId, key, value, ttl) {
+  const info = await getExamInfo(examId);
+  return info?.config?.untimed === true
+    ? client.set(key, value)
+    : client.setEx(key, ttl, value);
 }
 
 /**
@@ -80,7 +91,7 @@ async function persistExamStatus(examId, status, ttl = 3600000) {
   try {
     const client = await getClient();
     const key = `${KEYS.EXAM_STATUS}${examId}`;
-    const result = await client.setEx(key, ttl, status);
+    const result = await writeSessionKey(client, examId, key, status, ttl);
     logger.debug(`Persisted exam status for exam ${examId}: ${status}`);
     return result;
   } catch (error) {
@@ -101,7 +112,7 @@ async function persistExamResult(examId, result, ttl = 3600000) {
     const client = await getClient();
     const key = `${KEYS.EXAM_RESULT}${examId}`;
     const resultStr = JSON.stringify(result);
-    const resultSet = await client.setEx(key, ttl, resultStr);
+    const resultSet = await writeSessionKey(client, examId, key, resultStr, ttl);
     
     logger.debug(`Persisted exam result for exam ${examId}`);
     return resultSet;
@@ -120,7 +131,7 @@ async function persistExamResult(examId, result, ttl = 3600000) {
 async function setCurrentExamId(examId, ttl = 3600000) {
   try {
     const client = await getClient();
-    const result = await client.setEx(KEYS.CURRENT_EXAM_ID, ttl, examId);
+    const result = await writeSessionKey(client, examId, KEYS.CURRENT_EXAM_ID, examId, ttl);
     logger.debug(`Set current exam ID to ${examId}`);
     return result;
   } catch (error) {
@@ -350,4 +361,4 @@ module.exports = {
   
   // Constants
   KEYS
-}; 
+};

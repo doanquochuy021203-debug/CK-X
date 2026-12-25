@@ -1,0 +1,13 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  - level: Metadata
+    users: [system:anonymous, system:serviceaccount:exercise-11:audit-reader]
+  - level: Metadata
+    verbs: [create]
+    resources:
+      - group: ""
+        resources: [pods]
+    namespaces: [exercise-20, exercise-20-baseline, exercise-20-audit]
+  - level: None

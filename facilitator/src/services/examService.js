@@ -42,6 +42,13 @@ async function createExam(examData) {
       return { success: false, error: 'Invalid exam config', message: configError };
     }
     delete examData.answers;
+    // Only the lab's own configuration can opt a session out of expiry.
+    if (examData.config.untimed === true) {
+      examData.untimed = true;
+      delete examData.examDurationInMinutes;
+    } else {
+      delete examData.untimed;
+    }
 
     //persist created at time
     examData.createdAt = new Date().toISOString();
@@ -106,6 +113,9 @@ function validateExamConfig(config) {
   if (!config || !['k3d', 'kind'].includes(config.engine || 'k3d')) {
     return 'engine must be either k3d or kind';
   }
+  if (config.untimed !== undefined && typeof config.untimed !== 'boolean') {
+    return 'untimed must be a boolean';
+  }
   if ((config.engine || 'k3d') === 'kind') {
     if (!Array.isArray(config.clusters) || config.clusters.length === 0) {
       return 'kind engine requires a non-empty clusters array';
@@ -117,7 +127,7 @@ function validateExamConfig(config) {
       }
       if (names.has(cluster.name)) return 'cluster names must be unique';
       names.add(cluster.name);
-      if (!Number.isInteger(cluster.workers) || cluster.workers < 0 || !['calico', 'none'].includes(cluster.cni)) {
+      if (!Number.isInteger(cluster.workers) || cluster.workers < 0 || !['calico', 'kindnet', 'none'].includes(cluster.cni)) {
         return `cluster ${cluster.name} must have a non-negative integer workers value and supported cni`;
       }
       if (cluster.addons !== undefined && (!Array.isArray(cluster.addons) || cluster.addons.some(addon => typeof addon !== 'string'))) {
@@ -128,6 +138,9 @@ function validateExamConfig(config) {
       }
       if (cluster.controlPlanes !== undefined && !KIND_CONTROL_PLANES.includes(cluster.controlPlanes)) {
         return `cluster ${cluster.name} controlPlanes must be 1 or 3`;
+      }
+      if (cluster.audit !== undefined && (typeof cluster.audit !== 'boolean' || (cluster.audit && cluster.controlPlanes === 3))) {
+        return 'audit must be boolean and requires a single control plane when enabled';
       }
       if (cluster.upgradeTarget !== undefined && KIND_UPGRADE_TARGETS[cluster.version || KIND_VERSIONS[0]] !== cluster.upgradeTarget) {
         return `cluster ${cluster.name} upgradeTarget must be v1.37.0 and newer than version`;

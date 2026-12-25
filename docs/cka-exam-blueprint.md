@@ -205,4 +205,49 @@ Combined coverage across cka-005, cka-006 and cka-007 is **27/27 competency IDs*
 - **SN-5** appears in cka-005 Q14 and cka-007 Q10, which migrates Ingress to Gateway API.
 - **STO-1/2/3** and **WL-2** now have dedicated questions in the later exams, while some coverage remains bundled in cka-005 Q17.
 
+### cka-008: CKA Exercises (KIND)
+
+This untimed practice set includes 34 exercises across five clusters. The 99 checks in
+`facilitator/assets/exams/cka/008/assessment.json` cover **26 of 27 competency IDs**. For CA-5, use cka-006 or cka-007.
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---:|---|
+| 1 | cka-c1 | WL-5 | 2 | Set Pod requests and limits, record the Pod IP and update labels |
+| 2 | cka-c1 | WL-4, TS-4 | 3 | Stream application logs with a native sidecar and a shared volume |
+| 3 | cka-c1 | WL-2 | 3 | Load ConfigMap and Secret values into a Pod and mount configuration files |
+| 4 | cka-c1 | CA-1 | 3 | Grant a ServiceAccount namespaced permissions and read access to nodes |
+| 5 | cka-c1 | SN-2, SN-1 | 3 | Restrict backend ingress and allow DNS egress with NetworkPolicy |
+| 6 | cka-c1 | WL-1 | 2 | Roll out a Deployment image update and roll back to the previous revision |
+| 7 | cka-c1 | WL-1, STO-3 | 3 | Verify StatefulSet DNS, Pod identity and PVC retention after deletion |
+| 8 | cka-c2 | CA-4 | 3 | Cordon, drain and uncordon a worker, then scale the workload |
+| 9 | cka-c2 | CA-4, CA-3 | 4 | Upgrade the control plane and worker offline from v1.36.4 to v1.37.0 |
+| 10 | cka-c1 | WL-4, CA-4 | 2 | Create a static Pod and verify that kubelet recreates its mirror Pod |
+| 11 | cka-c5 | TS-1, TS-2, TS-5, SN-6 | 5 | Troubleshoot kubelet, CoreDNS and kube-proxy and identify an RBAC denial in audit logs |
+| 12 | cka-c1 | STO-2, STO-3 | 4 | Verify persistent data across Pod recreation and release a retained hostPath PV |
+| 13 | cka-c1 | CA-6, WL-1 | 3 | Install, upgrade and roll back an NGINX Helm release |
+| 14 | cka-c1 | CA-6 | 2 | Build a Kustomize base and deploy a staging overlay |
+| 15 | cka-c1 | SN-4, SN-3 | 3 | Route HTTP traffic to a Service through an Envoy Gateway and HTTPRoute |
+| 16 | cka-c1 | WL-3, TS-3 | 3 | Configure a CPU-based HPA and capture scaling under load |
+| 17 | cka-c1 | TS-1, TS-4 | 3 | Inspect a Pod with an ephemeral container and check kubelet from a node debug Pod |
+| 18 | cka-c5 | CA-7, CA-2 | 3 | Install Docker and cri-dockerd on the control plane while keeping kubelet on containerd |
+| 19 | cka-c1 | SN-5, SN-3 | 3 | Route web and API requests to separate backends through an NGINX Ingress |
+| 20 | cka-c1 | WL-5, CA-1 | 3 | Enforce Pod Security Standards and inspect audit events |
+| 21 | cka-c1 | WL-4 | 2 | Run a Job with serial completions and trigger a backup CronJob manually |
+| 22 | cka-c1 | WL-5 | 2 | Configure PriorityClasses and assign them to Pods |
+| 23 | cka-c1 | WL-5, TS-3 | 3 | Calculate worker capacity and adjust requests to schedule Pending Pods |
+| 24 | cka-c1 | WL-5, WL-1 | 2 | Patch a Deployment to assign a PriorityClass |
+| 25 | cka-c1 | STO-1, STO-2, STO-3 | 3 | Bind a local PV using WaitForFirstConsumer and node affinity |
+| 26 | cka-c5 | CA-7, CA-2 | 4 | Install cri-dockerd and switch the second worker's kubelet to its CRI socket |
+| 27 | cka-c3 | CA-7, SN-1, SN-2 | 4 | Install Calico with Tigera Operator and test cross-node traffic and policy enforcement |
+| 28 | cka-c1 | SN-2, SN-1 | 4 | Control traffic between frontend, backend and database namespaces |
+| 29 | cka-c4 | TS-2, CA-4 | 3 | Restore the API server by correcting its etcd endpoint |
+| 30 | cka-c1 | WL-2, WL-1 | 3 | Update an NGINX ConfigMap and verify TLS 1.2 and 1.3 connections |
+| 31 | cka-c1 | CA-8, CA-6 | 4 | Install Argo CD and sync the guestbook application |
+| 32 | cka-c1 | TS-5, SN-3 | 2 | Restore Service endpoints and verify DNS and traffic to the backend |
+| 33 | cka-c1 | SN-3, WL-1 | 2 | Expose a named container port through a NodePort Service |
+| 34 | cka-c1 | CA-8 | 2 | Discover a CRD, inspect its schema and save the custom resource |
+
+Counting each exercise under its first competency ID gives 13 points for Troubleshooting, 32 for Cluster Architecture,
+15 for Services & Networking, 33 for Workloads & Scheduling and 7 for Storage (100 total).
+
 Update this section whenever a CKA lab is added or changed.

@@ -15,7 +15,8 @@ services:
       - VNC_VIEW_ONLY=false
       - VNC_RESOLUTION=1280x800
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:6901/"]
+      # Exam creation needs both noVNC and the session agent on port 5000.
+      test: ["CMD", "bash", "-c", "curl -fsS -o /dev/null http://localhost:6901/ && : > /dev/tcp/127.0.0.1/5000"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -67,11 +68,16 @@ services:
     build:
       context: ./nginx
     depends_on:
-      - webapp
-      - remote-desktop
-      - remote-terminal
-      - facilitator
-      - k8s-api-server
+      webapp:
+        condition: service_started
+      remote-desktop:
+        condition: service_healthy
+      remote-terminal:
+        condition: service_started
+      facilitator:
+        condition: service_started
+      k8s-api-server:
+        condition: service_started
     ports:
       - "30080:80" # Expose Nginx on port 30080
     deploy:
