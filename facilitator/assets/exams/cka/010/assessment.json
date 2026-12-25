@@ -1,0 +1,429 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "frontend",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nClients in `backend` cannot reach Service `web-ui` in `frontend` on TCP 3000. Use the temporary `network-check` Pod in `backend` to test both DNS names and HTTP. Compare the endpoints with the Ready Pods of Deployment `web-ui` (label `app=web-ui`). Diagnose the fault and repair only the Service so the response is `web ui online`. Keep the Pod labels and expose TCP 3000.\n\nOn the jumphost, save three lines in `/tmp/exam/dns.txt` in this order. Replace the placeholders with the FQDN, shortest cross-namespace name and original cause (`dns`, `selector` or `targetPort`).\n\n`fqdn=<name>`  \n`short=<name>`  \n`cause=<cause>`",
+      "concepts": [
+        "SN-6",
+        "SN-1",
+        "SN-3",
+        "TS-5",
+        "CoreDNS",
+        "EndpointSlices"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Service FQDN resolves and the report identifies both names and the fault",
+          "verificationScriptFile": "q01_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "The repaired Service has a ready endpoint and serves both names from backend",
+          "verificationScriptFile": "q01_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "prod",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nA rollout of Deployment `payment-service` in `prod` is stuck. Inspect the failing container logs and revision history. Roll the existing Deployment back to its previous working revision. Keep one Ready replica, container `app`, and the rollout history. Confirm the restored image serves HTTP on port 80.",
+      "concepts": [
+        "TS-4",
+        "WL-1",
+        "container logs",
+        "rollout history"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The previous image serves HTTP after rollback with revision history intact",
+          "verificationScriptFile": "q02_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 7
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "apps",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `apps`, create Secret `db-creds` with the lab values `username=dbuser`, `password=secret123` and `database=appdb`. In container `app` of Deployment `app-deploy`, reference the corresponding Secret keys as `DB_USERNAME`, `DB_PASSWORD` and `DB_DATABASE`. Verify the rollout and confirm the variables are present without printing their values or recording them in logs.",
+      "concepts": [
+        "WL-2",
+        "WL-1",
+        "Secrets",
+        "environment variables"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "db-creds contains the three required values",
+          "verificationScriptFile": "q03_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 1
+        },
+        {
+          "id": "2",
+          "description": "The application gets all three environment variables from the Secret",
+          "verificationScriptFile": "q03_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "monitoring",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nDaemonSet `monitoring-agent` in `monitoring` is missing from `cka-c1-control-plane`. Inspect running containers on that node and compare the node taints with the Pod template. Add a toleration for `node-role.kubernetes.io/control-plane:NoSchedule`. Keep the Linux node selector, `app=monitoring-agent`, container `agent` with image `busybox:1.36` and the existing node taint. Verify a Ready agent on every Linux node.",
+      "concepts": [
+        "TS-1",
+        "CA-7",
+        "WL-5",
+        "DaemonSet",
+        "node taints",
+        "CRI"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The agent tolerates the retained control-plane taint and keeps its image and selector",
+          "verificationScriptFile": "q04_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The DaemonSet owns a Ready agent on each Linux node including the control plane",
+          "verificationScriptFile": "q04_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInvestigate a report of intermittent API latency without changing cluster configuration. On `cka-c1-control-plane` inspect the kubelet journal and `/var/log/kubernetes/audit.log`. Check node metrics, the `kube-apiserver` and `etcd` Pods and logs in `kube-system`, and API readiness and liveness.\n\nFind the ServiceAccount repeatedly failing to read ConfigMaps in `default`. In `/tmp/exam/api.txt` on the jumphost, write exactly six lines as shown. Use the full authenticated username, two distinct numeric HTTP codes in ascending order separated by a comma, the ConfigMap associated with each code, and the raw single-word health responses.\n\n`user=<username>`  \n`codes=<lower>,<higher>`  \n`first=<name for lower code>`  \n`second=<name for higher code>`  \n`readyz=<result>`  \n`livez=<result>`",
+      "concepts": [
+        "TS-2",
+        "TS-3",
+        "TS-4",
+        "CA-1",
+        "API health",
+        "audit log"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The reported caller, status codes and objects match repeated audit events",
+          "verificationScriptFile": "q05_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        },
+        {
+          "id": "2",
+          "description": "The API health report matches the live endpoints with Ready API and etcd Pods",
+          "verificationScriptFile": "q05_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "apps",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nThe two `app=catalog` Pods of Deployment `catalog` in `apps` log their configuration once at startup. ConfigMap `catalog-config` now contains `version=2`, but the application still uses the old setting. Inspect the logs. Perform a rolling restart of the existing Deployment without editing the ConfigMap or changing the application. Both new Pods must be Ready, mount `catalog-config` at `/etc/catalog`, and report `version=2` for `catalog.conf` in their startup logs.",
+      "concepts": [
+        "TS-4",
+        "WL-2",
+        "WL-1",
+        "ConfigMap",
+        "rolling restart"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The original Deployment completed a rolling restart with two Ready replacements",
+          "verificationScriptFile": "q06_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Both application instances loaded the updated mounted configuration at startup",
+          "verificationScriptFile": "q06_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate non-default PriorityClasses `critical-workload` (1000) and `standard-workload` (100), both able to preempt lower-priority Pods. In `default` run `critical-1` and `critical-2` with the critical class and `standard-1` with the standard class. Use `registry.k8s.io/pause:3.10`. Check the assigned priorities.\n\nIn `/tmp/exam/priority.txt` on the jumphost, write two lines. Use `first=<class name>` for the class the scheduler prefers and `preempts=<class name>` for the class whose Pods it can preempt to make room. Do not create node pressure.",
+      "concepts": [
+        "WL-5",
+        "PriorityClass",
+        "preemption"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Both classes have the specified non-default priorities and preemption policy",
+          "verificationScriptFile": "q07_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "All three Ready Pods have the assigned priorities and the explanation matches",
+          "verificationScriptFile": "q07_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "legacy",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `legacy`, expose Deployment `legacy-app` (label `app=legacy`) through a NodePort Service named `legacy-app`. Use TCP 3000 for the Service and target port and TCP 30080 on the nodes. Verify ready endpoints and use Pod `nodeport-check` in `legacy` to confirm that `legacy-app:3000` and both worker InternalIPs on port 30080 return `legacy service ok`. Do not use Ingress.",
+      "concepts": [
+        "SN-3",
+        "SN-1",
+        "NodePort",
+        "EndpointSlices"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The NodePort maps TCP 30080 to 3000 and has ready legacy endpoints",
+          "verificationScriptFile": "q08_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "HTTP works through the Service and each worker NodePort",
+          "verificationScriptFile": "q08_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "ops",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `ops` create a suspended CronJob named `daily-backup` using `busybox:1.36` to print `backup started` and exit successfully. Schedule it daily at 02:00 in `Etc/UTC` and retain the three most recent successful Jobs. Verify its suspended state, then resume the same CronJob. Check that a Job from this template prints exactly the required line.",
+      "concepts": [
+        "WL-4",
+        "TS-4",
+        "CronJob",
+        "time zones"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The UTC schedule and history are correct and the suspended CronJob was resumed",
+          "verificationScriptFile": "q09_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "A fresh Job from the template completes and prints the requested line",
+          "verificationScriptFile": "q09_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "kube-system",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Use context `cka-c2`.\n\nWork only on `cka-c2-control-plane`. Check expiration, renew all kubeadm-managed leaf certificates (including the embedded control-plane kubeconfig clients), and recheck expiration. Keep the existing certificate authorities.\n\nRestart the static Pods for `etcd`, `kube-apiserver`, `kube-controller-manager` and `kube-scheduler` one at a time. Wait for recovery between restarts. Verify all four are Ready in `kube-system`, the API serves the renewed certificate and the readiness endpoint is healthy. Brief API downtime is expected on this single-control-plane lab.",
+      "concepts": [
+        "CA-3",
+        "CA-4",
+        "CA-7",
+        "TS-2",
+        "kubeadm",
+        "static Pods",
+        "CRI"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "All kubeadm leaf and embedded client certificates have fresh serials",
+          "verificationScriptFile": "q10_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "Static containers restarted and the healthy API serves the renewed certificate",
+          "verificationScriptFile": "q10_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "apps",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nDeployment `web` in `apps` has ten Ready replicas labeled `app=web` pinned to `cka-c1-worker2`. Create PodDisruptionBudget `web-pdb` with selector `app=web` and minimum availability 8. Inspect its healthy count and allowed disruptions. Attempt to drain `cka-c1-worker2` for `app=web` Pods only. Use the eviction API, a bounded timeout and no force. Observe a blocked eviction, then uncordon the worker and restore ten Ready replicas. Leave the Deployment and budget intact.\n\nSave four lines in `/tmp/exam/pdb.txt` on the jumphost. Record the maximum allowed disruptions before drain, the healthy floor, the constraint blocking further eviction (`pdb` or `quota`), and what permits another disruption (`replacement-ready` or `timeout`).\n\n`allowed=<number>`  \n`minimum=<number>`  \n`blocked=<constraint>`  \n`resume=<condition>`",
+      "concepts": [
+        "CA-4",
+        "WL-4",
+        "WL-5",
+        "PodDisruptionBudget",
+        "eviction API"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The PDB protects ten healthy web replicas and permits two disruptions after recovery",
+          "verificationScriptFile": "q11_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "Real evictions reached the budget, the worker was uncordoned and the report explains why",
+          "verificationScriptFile": "q11_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nDiscover the served version of `databases.example.com`. In `default` apply the supplied `/tmp/exam/database-sample.yaml` for Database `sample-db` (PostgreSQL version `16`). Before deletion, save the complete JSON object returned by the API, including its server-assigned UID and resource version, as `/tmp/exam/database.json` on the jumphost. Delete `sample-db`, leave the CRD installed and do not query etcd directly.",
+      "concepts": [
+        "CA-8",
+        "CRD",
+        "discovery",
+        "custom resources"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The saved Database matches a persisted API response including UID and resource version",
+          "verificationScriptFile": "q12_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        },
+        {
+          "id": "2",
+          "description": "The recorded sample was deleted while the CRD still serves the discovered version",
+          "verificationScriptFile": "q12_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "restricted",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `restricted` with both enforce and warn set to the `restricted` Pod Security Standard. Run a compliant non-root Pod `restricted-pod` using `registry.k8s.io/pause:3.10`. Test admission for a privileged Pod named `blocked-pod` and confirm rejection. A server-side dry run is sufficient. Leave only the compliant Pod.",
+      "concepts": [
+        "WL-5",
+        "Pod Security Admission",
+        "restricted"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Restricted admission permits the compliant Pod and denies a privileged dry run",
+          "verificationScriptFile": "q13_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nUse the existing `fast-ssd` StorageClass in this simulated environment. In `default` create a 20Gi `ReadWriteOnce` PVC named `fast-ssd-claim` and mount it read-write at `/data` in Pod `storage-check` using `nginx:1.28`. Verify dynamic provisioning, binding and the ability to write and read data. Leave the Pod and claim in place. Do not create a PV or change the StorageClass or provisioner.",
+      "concepts": [
+        "STO-1",
+        "STO-2",
+        "STO-3",
+        "CA-7",
+        "local-path",
+        "WaitForFirstConsumer"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The specified PVC is Bound to a matching dynamically provisioned PV",
+          "verificationScriptFile": "q14_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        },
+        {
+          "id": "2",
+          "description": "The Ready Pod mounts the correct claim and supports a write/read check",
+          "verificationScriptFile": "q14_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 5
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "batch-jobs",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate namespace `batch-jobs`. In it, create ResourceQuota `batch-jobs-quota` limiting aggregate requests to 10 CPU and 20Gi memory. Create LimitRange `batch-jobs-limits` with per-container minimums of 500m CPU and 256Mi memory and maximums of 4 CPU and 8Gi memory. Verify that an in-range request succeeds and a container requesting and limiting itself to 5 CPU and 9Gi is rejected. Use server-side dry runs and leave the namespace empty of Pods.",
+      "concepts": [
+        "WL-5",
+        "ResourceQuota",
+        "LimitRange",
+        "admission"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Quota and LimitRange admit a valid Pod and independently reject both kinds of excess",
+          "verificationScriptFile": "q15_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    }
+  ]
+}

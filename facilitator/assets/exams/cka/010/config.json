@@ -1,0 +1,28 @@
+{
+  "lab": "cka-010",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    {
+      "name": "cka-c1",
+      "workers": 2,
+      "cni": "calico",
+      "audit": true,
+      "addons": [
+        "metrics-server"
+      ]
+    },
+    {
+      "name": "cka-c2",
+      "workers": 1,
+      "cni": "kindnet"
+    }
+  ],
+  "answers": "assets/exams/cka/010/answers.md",
+  "questions": "assessment.json",
+  "examDurationInMinutes": 120,
+  "totalMarks": 100,
+  "lowScore": 50,
+  "mediumScore": 66,
+  "highScore": 85
+}

@@ -1,0 +1,461 @@
+{
+  "questions": [
+    {
+      "id": "1",
+      "namespace": "prod",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInvestigate the failing `payments-api` Deployment in `prod` using the `app` container logs. Supply a ConfigMap named `payments-api-config` with key `app.env` and mount it in the existing container so that `/etc/app/app.env` contains the line `DB_HOST=postgres.prod.svc.cluster.local`. Keep the original application, image, readiness check and one replica. Ensure a fresh Pod becomes Ready without manual restarts.",
+      "concepts": [
+        "TS-4",
+        "WL-2",
+        "WL-1",
+        "CrashLoopBackOff",
+        "ConfigMap"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "ConfigMap contains the required database setting",
+          "verificationScriptFile": "q01_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "A Ready replacement runs the original application with the ConfigMap mounted",
+          "verificationScriptFile": "q01_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "namespace": "dev",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `dev`, the Pods of Deployment `web` are healthy but Service `web` has no endpoints. Correct only the Service selector to match the existing `app=web` Pods. Keep the ClusterIP and TCP port 80. Confirm that the EndpointSlice has a ready backend and that Pod `web-check` can fetch the web page through `web.dev.svc.cluster.local`.",
+      "concepts": [
+        "SN-3",
+        "TS-5",
+        "SN-6",
+        "Service selectors",
+        "EndpointSlices"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Service selector produces a ready web endpoint",
+          "verificationScriptFile": "q02_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "An in-cluster DNS and HTTP request reaches NGINX",
+          "verificationScriptFile": "q02_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "namespace": "staging",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `staging`, grant user `dev-user` only the `list` verb on core Pods and on Deployments in the `apps` API group. Create Role `staging-reader` and RoleBinding `staging-reader` in that namespace. Do not grant access to other resources, verbs or namespaces. Verify both allowed and denied operations, including in `default`.",
+      "concepts": [
+        "CA-1",
+        "RBAC",
+        "least privilege"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Role grants only list on Pods and Deployments to dev-user",
+          "verificationScriptFile": "q03_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "Effective access is limited to the requested scope",
+          "verificationScriptFile": "q03_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "namespace": "maintenance",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Use context `cka-c2`.\n\nPrepare `cka-c2-worker2` for maintenance. In `maintenance`, the standalone Redis Pod `database` (`app=database`) holds the only copy of its data in an `emptyDir`. Preserve its identity, running container and data. Cordon the node and safely evict only the two `app=reports` Pods managed by ReplicaSet `reports`. Keep both replacements Ready elsewhere. Leave system workloads alone and leave the node cordoned. You can do this even if the other worker is unavailable.\n\nIn `/tmp/exam/maintenance.txt` on the jumphost, record three lines using these choices. Replace the alternatives with one value each.\n\n- `shutdown=yes|no` (safe to shut down now)\n- `data=discard|backup-or-migrate` (required data handling before shutdown)\n- `downtime=owner-approval|none` (required coordination)",
+      "concepts": [
+        "CA-4",
+        "WL-4",
+        "STO-2",
+        "cordon",
+        "selective drain"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The maintenance worker remains cordoned and Ready",
+          "verificationScriptFile": "q04_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Both reports moved while the original Redis container and its data survived",
+          "verificationScriptFile": "q04_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "3",
+          "description": "The shutdown decision protects the local data and accounts for downtime",
+          "verificationScriptFile": "q04_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "namespace": "data",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInspect StorageClass `fast-rwx` and its existing static PV `db-share`. This lab uses a node-bound directory on `cka-c1-worker` to demonstrate concurrent writes by Pods on the same node. No additional PV is needed. Keep the default StorageClass unchanged.\n\nIn `data`, create PVC `db-storage` requesting `5Gi` with `ReadWriteMany` and `fast-rwx`. Update the existing Deployment `db-app` to mount the claim read-write at `/data` in container `app`. Keep two Ready replicas labeled `app=db-app` and verify that data written by either Pod is visible to the other.",
+      "concepts": [
+        "STO-3",
+        "STO-2",
+        "WL-1",
+        "static provisioning",
+        "ReadWriteMany"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The 5Gi RWX claim binds to db-share through fast-rwx",
+          "verificationScriptFile": "q05_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Two Ready replicas mount the claim and share writes in both directions",
+          "verificationScriptFile": "q05_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "namespace": "shop",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nRestrict ingress in `shop` with four NetworkPolicies. Leave egress unrestricted. Use these names and TCP flows.\n\n- `default-deny-ingress` must select every Pod and allow no ingress on its own.\n- `frontend-ingress` must allow any Pod in `shop` to reach `app=frontend` on port 80.\n- `backend-ingress` must allow only `app=frontend` in `shop` to reach `app=backend` on port 8080.\n- `database-ingress` must allow only `app=backend` in `shop` to reach `app=database` on port 5432.\n\nDeny every other ingress flow. The Pods `frontend`, `backend` and `database` run HTTP test listeners on their indicated ports and on 9090. Test from the tiers, `shop/probe`, `default/outside-shop` (`app=frontend`) and `default/outside-backend` (`app=backend`). Preserve the supplied Pods and labels.",
+      "concepts": [
+        "SN-2",
+        "SN-1",
+        "CA-7",
+        "Calico",
+        "NetworkPolicy"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "An empty namespace-wide ingress policy blocks unselected workloads",
+          "verificationScriptFile": "q06_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Only the permitted sources can reach frontend on TCP 80",
+          "verificationScriptFile": "q06_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "3",
+          "description": "Only the permitted sources can reach backend on TCP 8080",
+          "verificationScriptFile": "q06_s3.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "4",
+          "description": "Only the permitted sources can reach database on TCP 5432",
+          "verificationScriptFile": "q06_s4.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "7",
+      "namespace": "prod",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInspect current CPU usage for the two replicas of Deployment `web-app` in `prod`. Create HorizontalPodAutoscaler `web-app-hpa` for that Deployment with a minimum of 2 and a maximum of 8 replicas. Use a single CPU resource metric targeting 60% average utilization. Verify the autoscaler is active and reports a numeric CPU measurement from metrics-server.",
+      "concepts": [
+        "TS-3",
+        "WL-3",
+        "CPU utilization",
+        "metrics-server"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The HPA targets web-app at 60% CPU with a range of 2–8 replicas",
+          "verificationScriptFile": "q07_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The autoscaler is active with real CPU measurements",
+          "verificationScriptFile": "q07_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "8",
+      "namespace": "apps",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `apps`, create Ingress `api-server` using IngressClass `nginx` and host `api.example.com`. Use existing TLS Secret `api-tls-cert` for this host. Route `/api` with path type `Prefix` and `/health` with path type `Exact` to Service `api-server` on TCP port 80. Check HTTPS for `/api/version` and `/health` through `ingress-nginx/ingress-nginx-controller` from Pod `tls-client`, which trusts the supplied certificate at `/certs/tls.crt`.",
+      "concepts": [
+        "SN-5",
+        "SN-3",
+        "WL-2",
+        "TLS",
+        "Ingress"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The nginx Ingress maps both path types and the host TLS Secret",
+          "verificationScriptFile": "q08_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Both HTTPS requests return the correct content with verified host and certificate",
+          "verificationScriptFile": "q08_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "9",
+      "namespace": "db",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `db`, create a headless Service and a StatefulSet both named `redis-cluster`. Use `app=redis-cluster`, TCP 6379, the image `redis:7.4-alpine` and three replicas with ordered startup. Each ordinal must have a stable DNS name such as `redis-cluster-0.redis-cluster.db.svc.cluster.local` and answer Redis PING.\n\nUse a volume claim template named `data` to dynamically provision a separate `10Gi` `ReadWriteOnce` PVC from StorageClass `standard` for each Pod. Mount it at `/data` in the Redis container. Leave all three Pods Ready. Redis replication is outside this task.",
+      "concepts": [
+        "STO-1",
+        "STO-3",
+        "STO-2",
+        "SN-6",
+        "WL-4",
+        "StatefulSet"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Three ordered Redis replicas respond through their per-Pod DNS names",
+          "verificationScriptFile": "q09_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "Each ordinal mounts its own 10Gi Bound standard claim at /data",
+          "verificationScriptFile": "q09_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "namespace": "team-a",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `team-a`, create ResourceQuota `team-a-quota` limiting total CPU requests to 4 cores and memory requests to `8Gi`. Create LimitRange `team-a-minimums` enforcing a per-container minimum request of `100m` CPU and `128Mi` memory. Verify that a Pod requesting 5 CPU and `9Gi` fails quota admission, requests below either minimum are rejected and a Pod at both minimums is accepted. Use server-side dry runs and leave the namespace free of test Pods.",
+      "concepts": [
+        "WL-5",
+        "TS-3",
+        "ResourceQuota",
+        "LimitRange"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Quota limits total requests and rejects a 5 CPU, 9Gi request",
+          "verificationScriptFile": "q10_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The minimum applies independently to CPU and memory while valid requests pass",
+          "verificationScriptFile": "q10_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "namespace": "restricted",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nConfigure Pod Security Admission in the existing namespace `restricted`. Enforce the `restricted` profile and audit the `baseline` profile. Verify that a privileged container is rejected by Pod Security Admission, while a compliant Pod is accepted. Use server-side dry runs and leave no test Pods.",
+      "concepts": [
+        "CA-4",
+        "WL-5",
+        "namespace security policy",
+        "Pod Security Admission"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The namespace enforces restricted and audits baseline",
+          "verificationScriptFile": "q11_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        },
+        {
+          "id": "2",
+          "description": "Admission rejects privileged Pods and accepts a compliant Pod",
+          "verificationScriptFile": "q11_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "namespace": "ops",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nCreate CronJob `db-cleanup` in `ops`. Run `busybox:1.36` with `sh -c 'echo cleanup; date'` every five minutes (`*/5 * * * *`). Forbid concurrent scheduled runs and set the Job retry limit to 2. Leave the CronJob active.\n\nTrigger one manual Job named `db-cleanup-manual` from the CronJob. Leave it and its logs available after it completes.",
+      "concepts": [
+        "WL-4",
+        "TS-4",
+        "CronJob",
+        "retries"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The active cleanup CronJob has the required schedule, command and retry policy",
+          "verificationScriptFile": "q12_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The manual Job belongs to the CronJob and completed with cleanup output",
+          "verificationScriptFile": "q12_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "namespace": "default",
+      "machineHostname": "cka-c2",
+      "context": "cka-c2",
+      "question": "Use context `cka-c2`.\n\nWorker `cka-c2-worker` is NotReady. Inspect its node conditions, kubelet service and journal on `cka-c2-worker`. Diagnose the failure and restore kubelet to active service. Confirm the node is Ready again. Do not change the maintenance state of `cka-c2-worker2`.",
+      "concepts": [
+        "TS-1",
+        "CA-4",
+        "kubelet",
+        "systemd"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The worker kubelet is active under systemd",
+          "verificationScriptFile": "q13_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        },
+        {
+          "id": "2",
+          "description": "The affected worker reports Ready to the API",
+          "verificationScriptFile": "q13_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 4
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "namespace": "default",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nInspect the API server audit configuration on `cka-c1-control-plane`. In `/var/log/kubernetes/audit.log`, find the most recent completed `get` request for a ConfigMap in `default` made by a ServiceAccount from `default`. Use the `ResponseComplete` stage and order by `requestReceivedTimestamp`.\n\nSave one JSON object to `/tmp/exam/configmap-audit.json` on the jumphost with exactly these keys. Use `user` for the full authenticated username, `configMap` for the object name, `code` for the numeric HTTP result and `time` for the exact `requestReceivedTimestamp` string.",
+      "concepts": [
+        "TS-2",
+        "CA-1",
+        "WL-2",
+        "kube-apiserver",
+        "audit logs"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "Identity, ConfigMap, HTTP code and timestamp match the same real audit event",
+          "verificationScriptFile": "q14_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 8
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "namespace": "batch",
+      "machineHostname": "cka-c1",
+      "context": "cka-c1",
+      "question": "Use context `cka-c1`.\n\nIn `batch`, create Job `date-report` using `busybox:1.36`. Run `sh -c 'sleep 5; date'` with `restartPolicy: Never`. Require three successful completions, one Pod at a time. Verify the Job completes and leave all three successful Pods and their date output available.",
+      "concepts": [
+        "WL-4",
+        "TS-4",
+        "Job completions",
+        "Pod logs"
+      ],
+      "verification": [
+        {
+          "id": "1",
+          "description": "The Job requests three serial executions with the required image and command",
+          "verificationScriptFile": "q15_s1.sh",
+          "expectedOutput": "0",
+          "weightage": 2
+        },
+        {
+          "id": "2",
+          "description": "Three successful Pods owned by the completed Job each printed a date",
+          "verificationScriptFile": "q15_s2.sh",
+          "expectedOutput": "0",
+          "weightage": 3
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "lab": "cka-009",
+  "engine": "kind",
+  "workerNodes": 2,
+  "clusters": [
+    { "name": "cka-c1", "workers": 2, "cni": "calico", "audit": true, "addons": ["metrics-server", "ingress-nginx"] },
+    { "name": "cka-c2", "workers": 2, "cni": "kindnet" }
+  ],
+  "answers": "assets/exams/cka/009/answers.md",
+  "questions": "assessment.json",
+  "totalMarks": 100,
+  "examDurationInMinutes": 120,
+  "lowScore": 50,
+  "mediumScore": 66,
+  "highScore": 85
+}

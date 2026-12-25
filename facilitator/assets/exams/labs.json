@@ -131,6 +131,26 @@
         "untimed": true
       },
       {
+        "id": "cka-009",
+        "assetPath": "assets/exams/cka/009",
+        "name": "CKA Mock Exam 4 – Node Maintenance and Networking (KIND)",
+        "category": "CKA",
+        "description": "Practice 15 tasks on two clusters. Protect local data during a drain, restore a worker, trace ConfigMap access, enforce three-tier NetworkPolicies and configure TLS Ingress, autoscaling and persistent storage.",
+        "warmUpTimeInSeconds": 250,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
+        "id": "cka-010",
+        "assetPath": "assets/exams/cka/010",
+        "name": "CKA Mock Exam 5 – API Troubleshooting and Certificates (KIND)",
+        "category": "CKA",
+        "description": "Practice 15 tasks on two clusters. Investigate DNS and API failures, renew kubeadm certificates, test a disruption budget, work with custom resources and provision storage dynamically.",
+        "warmUpTimeInSeconds": 140,
+        "difficulty": "Hard",
+        "examDurationInMinutes": 120
+      },
+      {
         "id": "kind-smoke",
         "assetPath": "assets/exams/other/kind-smoke",
         "name": "KIND Multicluster Smoke Lab",

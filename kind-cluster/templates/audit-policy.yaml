@@ -10,4 +10,31 @@ rules:
       - group: ""
         resources: [pods]
     namespaces: [exercise-20, exercise-20-baseline, exercise-20-audit]
+  # Mock exam investigations need the authenticated caller, target, time and result.
+  - level: Metadata
+    users: [system:serviceaccount:default:config-auditor, system:serviceaccount:default:report-poller]
+    verbs: [get]
+    resources:
+      - group: ""
+        resources: [configmaps]
+    namespaces: [default]
+  - level: Metadata
+    verbs: [create]
+    resources:
+      - group: ""
+        resources: [pods/eviction]
+    namespaces: [apps]
+  # Keep server-assigned UIDs and the state before candidates resume or delete objects.
+  - level: RequestResponse
+    verbs: [create, update, patch]
+    resources:
+      - group: batch
+        resources: [cronjobs]
+    namespaces: [ops]
+  - level: RequestResponse
+    verbs: [create, update, patch]
+    resources:
+      - group: example.com
+        resources: [databases]
+    namespaces: [default]
   - level: None

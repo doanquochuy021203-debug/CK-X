@@ -250,4 +250,59 @@ This untimed practice set includes 34 exercises across five clusters. The 99 che
 Counting each exercise under its first competency ID gives 13 points for Troubleshooting, 32 for Cluster Architecture,
 15 for Services & Networking, 33 for Workloads & Scheduling and 7 for Storage (100 total).
 
+### cka-009: CKA Mock Exam 4 – Node Maintenance and Networking (KIND)
+
+Adapted from TECH WITH MOHAMED’s Mock Exam 01. Both imported exams preserve the original 15 tasks
+and their order. Each runs for 120 minutes. The first competency ID determines the domain score.
+On cka-c2 the reporting Pods can move to the control plane even while the other worker is NotReady.
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---:|---|
+| 1 | cka-c1 | TS-4, WL-2, WL-1 | 7 | Diagnose a crash loop and mount the missing application configuration |
+| 2 | cka-c1 | SN-3, TS-5, SN-6 | 6 | Repair a Service selector and verify endpoints and HTTP over DNS |
+| 3 | cka-c1 | CA-1 | 8 | Grant list-only access to Pods and Deployments in one namespace |
+| 4 | cka-c2 | CA-4, WL-4, STO-2 | 8 | Cordon and selectively drain a worker without interrupting Redis or losing local data |
+| 5 | cka-c1 | STO-3, STO-2, WL-1 | 6 | Bind a static RWX claim and share writes between replicas on one worker |
+| 6 | cka-c1 | SN-2, SN-1, CA-7 | 8 | Enforce three-tier ingress with Calico and probe permitted and denied paths |
+| 7 | cka-c1 | TS-3, WL-3 | 6 | Check CPU metrics and configure an active HPA |
+| 8 | cka-c1 | SN-5, SN-3, WL-2 | 6 | Route two HTTPS paths and verify the supplied certificate and hostname |
+| 9 | cka-c1 | STO-1, STO-3, STO-2, SN-6, WL-4 | 6 | Provision per-ordinal storage and verify Redis over stable DNS names |
+| 10 | cka-c1 | WL-5, TS-3 | 6 | Enforce aggregate requests and container minimums with admission probes |
+| 11 | cka-c1 | CA-4, WL-5 | 8 | Enforce restricted Pod Security and audit baseline violations |
+| 12 | cka-c1 | WL-4, TS-4 | 5 | Configure CronJob concurrency and retries, then run a manual Job |
+| 13 | cka-c2 | TS-1, CA-4 | 7 | Diagnose a stopped kubelet and restore worker readiness |
+| 14 | cka-c1 | TS-2, CA-1, WL-2 | 8 | Identify a ConfigMap read, caller, result and timestamp in the API audit log |
+| 15 | cka-c1 | WL-4, TS-4 | 5 | Run three serial Job completions and check each Pod's logs |
+
+The 32 checks cover 21 competencies. Domain scores are 28 for Troubleshooting, 24 for Cluster Architecture,
+20 for Services & Networking, 16 for Workloads & Scheduling and 12 for Storage.
+
+### cka-010: CKA Mock Exam 5 – API Troubleshooting and Certificates (KIND)
+
+Adapted from TECH WITH MOHAMED’s Mock Exam 02. Only cka-c2 undergoes control-plane restarts.
+The workload cluster records the API errors, CronJob suspension, eviction outcomes and custom resource
+creation needed to grade actions whose history is invisible in the final cluster state.
+
+| # | Cluster | Competency IDs | Points | Scenario |
+|---|---|---|---:|---|
+| 1 | cka-c1 | SN-6, SN-1, SN-3, TS-5 | 9 | Diagnose cross-namespace DNS and Service connectivity and repair the fault |
+| 2 | cka-c1 | TS-4, WL-1 | 7 | Inspect logs and roll back a faulty image to the previous working revision |
+| 3 | cka-c1 | WL-2, WL-1 | 4 | Map Secret keys to environment variables and verify values without printing them |
+| 4 | cka-c1 | TS-1, CA-7, WL-5 | 7 | Diagnose missing DaemonSet coverage on the tainted control plane |
+| 5 | cka-c1 | TS-2, TS-3, TS-4, CA-1 | 8 | Inspect API health and trace a burst of 403 and 404 responses |
+| 6 | cka-c1 | TS-4, WL-2, WL-1 | 8 | Reload configuration by rolling restart and verify fresh startup logs |
+| 7 | cka-c1 | WL-5 | 4 | Assign scheduling priorities and explain preemption |
+| 8 | cka-c1 | SN-3, SN-1 | 9 | Expose a NodePort and test the Service and both worker addresses |
+| 9 | cka-c1 | WL-4, TS-4 | 4 | Suspend and resume a UTC CronJob and verify its output |
+| 10 | cka-c2 | CA-3, CA-4, CA-7, TS-2 | 8 | Renew kubeadm leaf certificates and restart all four static components |
+| 11 | cka-c1 | CA-4, WL-4, WL-5 | 8 | Observe a blocked drain under a PodDisruptionBudget and recover all replicas |
+| 12 | cka-c1 | CA-8 | 8 | Discover a CRD, save a live custom resource and delete the instance |
+| 13 | cka-c1 | WL-5 | 3 | Run a compliant Pod and verify restricted admission |
+| 14 | cka-c1 | STO-1, STO-2, STO-3, CA-7 | 10 | Provision a local-path claim on first use and test the writable mount |
+| 15 | cka-c1 | WL-5 | 3 | Enforce namespace quotas and per-container limits |
+
+The 27 checks cover 20 competencies. Domain scores are 30 for Troubleshooting, 24 for Cluster Architecture,
+18 for Services & Networking, 18 for Workloads & Scheduling and 10 for Storage. The two networking tasks
+and the single storage task each split their points between two checks to keep the original numbering.
+
 Update this section whenever a CKA lab is added or changed.
