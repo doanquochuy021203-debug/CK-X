@@ -451,6 +451,7 @@
     }
     
     .score-box, .rank-badge {
+        box-sizing: border-box;
         width: 100%;
     }
 }

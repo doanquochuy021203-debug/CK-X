@@ -617,6 +617,57 @@ ul.requirements li {
     animation: fadeIn 0.3s ease-in-out;
 }
 
+@media (max-width: 768px) {
+    .header-controls {
+        gap: 0.5rem;
+    }
+    .header-controls .btn-custom {
+        margin-left: 0;
+        font-size: 0.875rem;
+    }
+    .question-content {
+        padding: 0.75rem;
+    }
+}
+
+@media (max-width: 575px) {
+    .header-title-section {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .header-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+    .header-controls .btn-custom {
+        width: 100%;
+        justify-content: center;
+        padding-inline: 0.25rem;
+    }
+    .main-container {
+        flex-direction: column;
+    }
+    .question-panel {
+        flex: 1;
+        min-width: 100%;
+        max-width: 100%;
+    }
+    .panel-divider {
+        display: none;
+    }
+    .question-body {
+        flex-shrink: 0;
+        max-height: none;
+    }
+    .action-buttons-container {
+        position: static;
+    }
+    #questionDropdownMenu {
+        max-height: 25vh;
+    }
+}
+
 @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-5px); }
     to { opacity: 1; transform: translateY(0); }
