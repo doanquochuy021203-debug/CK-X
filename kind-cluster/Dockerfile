@@ -54,6 +54,15 @@ RUN chmod +x /usr/local/bin/env-cleanup
 RUN chmod +x /usr/local/bin/k3d-install.sh
 RUN chmod +x /usr/local/bin/env-setup-kind /opt/ckx/addons/*.sh /opt/ckx/addons/registry-mirror/*.sh
 
+# Prevent DinD's nested Docker networks (e.g. kind, k3d) from colliding with outer bridge subnets (172.17-172.23).
+RUN mkdir -p /etc/docker && printf '%s\n' \
+    '{"default-address-pools":[{"base":"172.24.0.0/13","size":16}]}' \
+    > /etc/docker/daemon.json
+
+# Pre-install k3d at build time so k3d exams never depend on runtime GitHub downloads.
+ARG K3D_VERSION=v5.8.3
+RUN TAG="$K3D_VERSION" bash /usr/local/bin/k3d-install.sh && k3d --version
+
 ENV KIND_DEFAULT_VERSION=kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 
 RUN apk add --no-cache openssh-server

@@ -16,6 +16,8 @@ log() {
 }
 
 log "Starting exam environment cleanup"
+# Stop any lingering exam preparation process before tearing down the cluster
+pkill -f prepare-exam-env >/dev/null 2>&1 || true
 log "Cleaning up cluster $CLUSTER_NAME"
 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-cleanup $CLUSTER_NAME"
 

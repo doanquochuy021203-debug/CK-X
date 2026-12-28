@@ -41,7 +41,19 @@ if ! [[ "$NUMBER_OF_NODES" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-# Setup kind cluster
+# Wait for k8s-api-server SSH to be reachable (handles container startup race)
+ssh_ready=0
+for attempt in {1..30}; do
+  if ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 candidate@k8s-api-server "true" >/dev/null 2>&1; then
+    ssh_ready=1
+    break
+  fi
+  log "Waiting for k8s-api-server SSH... (attempt $attempt/30)"
+  sleep 2
+done
+[[ "$ssh_ready" == 1 ]] || { log "ERROR: k8s-api-server SSH not reachable"; exit 1; }
+
+# Setup kind/k3d cluster
 if [[ "$ENGINE" == kind ]]; then
   [[ -n "$CLUSTERS_B64" ]] || { log "ERROR: kind clusters spec is required"; exit 2; }
   ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup-kind $CLUSTERS_B64" || { log "ERROR: kind setup failed"; exit 1; }
@@ -55,8 +67,8 @@ if [[ "$ENGINE" == kind ]]; then
     [[ "$ready" == 1 ]] || { log "ERROR: timed out waiting for $cluster"; exit 1; }
   done
 elif [[ "$ENGINE" == k3d ]]; then
-  # Legacy k3d command remains unchanged.
-  ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup $NUMBER_OF_NODES $CLUSTER_NAME"
+  # Legacy k3d command with explicit failure check.
+  ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null candidate@k8s-api-server "env-setup $NUMBER_OF_NODES $CLUSTER_NAME" || { log "ERROR: k3d setup failed"; exit 1; }
 else
   log "ERROR: unsupported engine $ENGINE"; exit 2
 fi
@@ -81,11 +93,17 @@ export KUBECONFIG=/home/candidate/.kube/kubeconfig
 
 sleep 5
 
-#wait till api-server is ready
-while ! kubectl get nodes > /dev/null 2>&1; do
-  log "API server is not ready, retrying..."
+#wait till api-server is ready (bounded to 5 minutes)
+api_ready=0
+for attempt in {1..60}; do
+  if kubectl get nodes > /dev/null 2>&1; then
+    api_ready=1
+    break
+  fi
+  log "API server is not ready, retrying... (attempt $attempt/60)"
   sleep 5
 done
+[[ "$api_ready" == 1 ]] || { log "ERROR: timed out waiting for Kubernetes API server"; exit 1; }
 
 echo "API server is ready"
 

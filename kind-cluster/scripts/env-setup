@@ -15,7 +15,7 @@ if ! command -v k3d &> /dev/null; then
     
     # Retry k3d installation up to 5 times
     INSTALL_ATTEMPTS=0
-    while [ $INSTALL_ATTEMPTS -lt 99999 ]; do
+    while [ $INSTALL_ATTEMPTS -lt 5 ]; do
         INSTALL_ATTEMPTS=$((INSTALL_ATTEMPTS+1))
         echo "$(date '+%Y-%m-%d %H:%M:%S') | Installation attempt $INSTALL_ATTEMPTS"
         
@@ -78,8 +78,17 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | ├── Name:  $CLUSTER_NAME"
 echo "$(date '+%Y-%m-%d %H:%M:%S') | ├── Config: /tmp/k3d-config.yaml"
 echo "$(date '+%Y-%m-%d %H:%M:%S') | └── Number of nodes: $((NUM_WORKERS + 1)) (1 server + $NUM_WORKERS agents)"
 
+# Clean up any stale cluster with the same name before creating a fresh one
+if k3d cluster list 2>/dev/null | grep -q "^${CLUSTER_NAME}[[:space:]]"; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | Deleting leftover k3d cluster '$CLUSTER_NAME'..."
+    k3d cluster delete "$CLUSTER_NAME" || true
+fi
+
 # Create k3d cluster
-k3d cluster create --config /tmp/k3d-config.yaml
+if ! k3d cluster create --config /tmp/k3d-config.yaml; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | ERROR: k3d cluster create failed"
+    exit 1
+fi
 
 # ===============================================================================
 #   Cluster Readiness Check
@@ -87,12 +96,17 @@ k3d cluster create --config /tmp/k3d-config.yaml
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') | Verifying cluster status..."
 CLUSTER_CHECK_COUNT=0
+MAX_CLUSTER_CHECKS=60
 
 # Wait for k3d cluster to be ready
 while ! k3d cluster list | grep -q "$CLUSTER_NAME"; do
     CLUSTER_CHECK_COUNT=$((CLUSTER_CHECK_COUNT+1))
-    echo "$(date '+%Y-%m-%d %H:%M:%S') | [WAITING] K3d cluster '$CLUSTER_NAME' not ready yet... (attempt $CLUSTER_CHECK_COUNT)"
-    sleep 5
+    if [ $CLUSTER_CHECK_COUNT -ge $MAX_CLUSTER_CHECKS ]; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') | ERROR: Timed out waiting for k3d cluster '$CLUSTER_NAME'"
+        exit 1
+    fi
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | [WAITING] K3d cluster '$CLUSTER_NAME' not ready yet... (attempt $CLUSTER_CHECK_COUNT/$MAX_CLUSTER_CHECKS)"
+    sleep 2
 done
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') | ✅ K3d cluster '$CLUSTER_NAME' is up and running!"
@@ -103,7 +117,11 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | ✅ K3d cluster '$CLUSTER_NAME' is up and r
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') | Docker and KIND environment is ready for use"
 
-k3d kubeconfig get $CLUSTER_NAME > /home/candidate/.kube/kubeconfig
+mkdir -p /home/candidate/.kube
+if ! k3d kubeconfig get "$CLUSTER_NAME" > /home/candidate/.kube/kubeconfig || [ ! -s /home/candidate/.kube/kubeconfig ]; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | ERROR: Failed to write kubeconfig for cluster '$CLUSTER_NAME'"
+    exit 1
+fi
 echo "Kubeconfig file created: /home/candidate/.kube/kubeconfig"
 
 # Save kubeconfig and set API server address

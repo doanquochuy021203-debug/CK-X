@@ -8,6 +8,10 @@
 echo "$(date '+%Y-%m-%d %H:%M:%S') | ===== INITIALIZATION STARTED ====="
 echo "$(date '+%Y-%m-%d %H:%M:%S') | Executing container startup script..."
 
+# Clear any stale readiness marker from a previous container run so Docker
+# healthcheck does not report healthy before dockerd and sshd are ready.
+rm -f /ready
+
 # Set inotify limits for KIND; some Docker hosts do not allow changing sysctls.
 sysctl -w fs.inotify.max_user_watches=524288 || true
 sysctl -w fs.inotify.max_user_instances=512 || true
@@ -47,28 +51,39 @@ echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] Docker service is ready and opera
     && docker tag "envoyproxy/envoy@sha256:4972515dd9a069b44beb43cebba7851596e72a8c61cd7a7c33d8f48efc5280ba" docker.io/envoyproxy/envoy:v1.36.2 >> /tmp/envoy-lb-pull.log 2>&1 \
     || cat /tmp/envoy-lb-pull.log) &
 
-# Registry pull-through mirrors for kind nodes (cache volume lives in /var/lib/docker, which is persisted).
-echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Starting registry mirrors"
-if bash /opt/ckx/addons/registry-mirror/start-registry-mirror.sh; then
-    # Warm the cache with every pinned image in the background; does not delay readiness.
-    echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Prefetching images through mirrors in background (log: /var/log/ckx-prefetch.log)"
-    (bash /opt/ckx/addons/registry-mirror/prefetch-images.sh 2>&1 | tee /var/log/ckx-prefetch.log) &
-else
-    echo "$(date '+%Y-%m-%d %H:%M:%S') | [WARNING] Registry mirrors failed to start; kind nodes will pull directly from upstream registries"
-fi
-
-#add user for ssh access
-adduser -S -D -H -s /sbin/nologin -G sshd sshd
-
-#start ssh service
+# Start SSH service immediately once Docker is ready so jumphost can connect
+# without waiting on background image pulls or registry mirrors.
+id sshd >/dev/null 2>&1 || adduser -S -D -H -s /sbin/nologin -G sshd sshd
 /usr/sbin/sshd -D &
 
-#install k3d
-echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Installing k3d"
-TAG=v5.8.3 bash /usr/local/bin/k3d-install.sh
+# Install k3d only if missing (normally pre-installed at image build time).
+if ! command -v k3d >/dev/null 2>&1; then
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] k3d missing; installing k3d"
+    TAG=v5.8.3 bash /usr/local/bin/k3d-install.sh || echo "$(date '+%Y-%m-%d %H:%M:%S') | [WARNING] k3d install failed"
+fi
 
-sleep 10
+# Registry pull-through mirrors for kind nodes (run in background so mirror
+# startup never blocks sshd or container readiness).
+(
+    echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Starting registry mirrors in background"
+    if bash /opt/ckx/addons/registry-mirror/start-registry-mirror.sh; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') | [INFO] Prefetching images through mirrors in background (log: /var/log/ckx-prefetch.log)"
+        bash /opt/ckx/addons/registry-mirror/prefetch-images.sh 2>&1 | tee /var/log/ckx-prefetch.log
+    else
+        echo "$(date '+%Y-%m-%d %H:%M:%S') | [WARNING] Registry mirrors failed to start; kind nodes will pull directly from upstream registries"
+    fi
+) &
+
+# Wait briefly for sshd to start listening before marking container ready.
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if nc -z 127.0.0.1 22 >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
 touch /ready
+echo "$(date '+%Y-%m-%d %H:%M:%S') | [SUCCESS] kind-cluster is ready (dockerd + sshd)"
 
 # Keep container running
 tail -f /dev/null
