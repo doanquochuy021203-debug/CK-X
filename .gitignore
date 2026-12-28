@@ -69,3 +69,6 @@ facilitator/assets/exams/**/assets.tar.gz
 .agents/
 .bob/
 .spannercg/
+
+# Local reference repos (not tracked)
+CKA-Certified-Kubernetes-Administrator/
